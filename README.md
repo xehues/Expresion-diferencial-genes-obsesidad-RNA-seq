@@ -7,6 +7,7 @@ Repositorio con el código que se usará para realizar un análisis de expresió
 - Cuantifiar niveles de epxresión génica y normalizar los datos. 
 - Identificar genes diferencialmente expresados entre gurpos de individuo.
 - Interpretar perfiles de epxresión en función del fenotipo o condición.
+- Representar los resultados en un póster científico. 
  
 ## Datos
 Se nos proporciona un conjutno de archivos FASTQ que simulan datos de RNA-seq de 8 personajes del universo de *Los Simpson*. Cada archivo represetna una meustra con un perfil de expresión distingo, generado artificialmente para modelar diferenicas genéticas relacionadas con la obesidad. 
@@ -17,3 +18,27 @@ Los personajes se agrupan en 3 pefiles metabólicos:
 - **Grupo Normopeso**
 
 En nuestro proyecto nos toca comparar los grupos de Obeso1 y Obeso2. 
+
+## Pasos
+### 1. Control de calidad
+
+
+### 2. Alineamiento
+
+
+### 3. Cuantificación
+
+
+### 4. Normalización de los datos
+
+
+### 5. Análisis de expresión diferencial
+
+
+### 6. Visualización e interrpetación biológica
+
+
+### 7. (OPCIONAL) Enrequicimiento
+
+## Resultados
+Los resultados y su interpretación serán resumidas en un póster científico. 
