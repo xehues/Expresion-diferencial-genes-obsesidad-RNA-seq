@@ -62,9 +62,8 @@ done
 # 6.4. Comprobar que Trimmomatic ha generado los archivos
 (Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ ls Trimmed_Trimmomatic/
 
-# 6.5. Realizar FastQC de las lecturas filtradas. Primero crea una carpeta para guardar los resultados:
-(Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ mkdir -p Quality/Trimmomatic
-(Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ fastqc Trimmed_Trimmomatic/*fastq.gz --outdir Quality/Trimmomatic/ --threads 4
+# 6.5. Realizar FastQC de las lecturas filtradas. 
+(Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ fastqc Trimmed_Trimmomatic/*fastq.gz --outdir Quality/Filtered/ --threads 4
 
 # 7. Generar el informe MultiQC. Ahora agruparemos todos los resultados de FastQC en un informe:
 
