@@ -1,21 +1,18 @@
 # 1. version de salmon - salmon 2.13.0
+
 (TallerGrupal) vboxuser@Ubuntu:~/Act2$ salmon --version
 
+# 2. creacion del indice segun Referencia.fasta
+#   salmon index: Llama al subcomando de Salmon encargado de procesar las secuencias de referencia y crear una estructura de datos optimizada para realizar búsquedas 
+#   -t Referencia.fasta: Especifica el archivo de entrada en formato FASTA que contiene las secuencias de los transcritos (cDNA o mRNA) del organismo de estudio.
+#   -i indice_salmon: Define el nombre de la carpeta de salida donde Salmon guardará todos los archivos que componen el índice generado
 
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ salmon index -t Referencia.fasta -i indice_salmon
 
+#  comprobacion de que se ha creado correctamente
 
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ ls -lh indice_salmon/
 
-
-
-
-Ensamblaje/Mapeo???
-
-PARTE 1. Preparar el entorno de trabajo
-(Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ conda install -c bioconda salmon
-(Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ salmon --version
-
-2. Crear el indice.
-(Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ salmon index -t Referencia.fasta -i salmon_index -k 31
 
 3. Crear las carpetas de resultados
 (Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ mkdir -p Salmon/Obeso1 mkdir -p Salmon/Obeso2
