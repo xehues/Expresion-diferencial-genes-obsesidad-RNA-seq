@@ -11,9 +11,9 @@
 (base) vboxuser@Ubuntu:~/SecyOmicas/Act2$ conda create -n TallerGrupal -c bioconda -c conda-forge -c defaults -c r fastqc trimmomatic fastp multiqc salmon STAR
 
 
-# 2. Activamos el entorno conda que acabamos de crear 
+# 2. Activamos el entorno conda que acabamos de crear
 
-(base) vboxuser@Ubuntu:~/SecyOmicas/Act2$ conda activate Act2
+(base) vboxuser@Ubuntu:~/SecyOmicas/Act2$ conda activate TallerGrupal
 (Act2) vboxuser@Ubuntu:~/SecyOmicas/Act2$
 
 
