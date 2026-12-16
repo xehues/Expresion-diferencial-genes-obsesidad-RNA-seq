@@ -18,6 +18,8 @@ Los personajes se agrupan en 3 pefiles metabólicos:
 - **Grupo Normopeso**
 
 En nuestro proyecto nos toca comparar los grupos de Obeso1 y Obeso2. 
+<img width="488" height="128" alt="image" src="https://github.com/user-attachments/assets/d2185c31-3cab-40ff-8c4f-283bacd5b57c" />
+
 
 ## Pasos
 ### 1. Control de calidad
