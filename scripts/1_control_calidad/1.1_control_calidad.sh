@@ -38,16 +38,17 @@
 (Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ trimmomatic -version
 (Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ trimmomatic -help
 
-# 6.1. Preparar la carpeta de resultados. 
+# 6.1. Preparamos la carpeta donde van a ir los resultados. 
 (Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ mkdir -p Trimmed_Trimmomatic
 
-# 6.2. Localizar el archivo de adaptadores. Trimmomatic necesita TruSeq3-PE.fa para eliminar adaptadores. Como lo has instalado con Conda, comprueba si está disponible:
+# 6.2. Localizamos el archivo de adaptadores. Trimmomatic necesita TruSeq3-PE.fa para eliminar adaptadores. Como lo hemos instalado con Conda, tenemos que 
+comprobar si está disponible:
 (Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ find "$CONDA_PREFIX" -name "TruSeq3-PE.fa"
 
-#Si aparece una ruta, guárdala para utilizarla en el siguiente comando.
+#Si nos aparece una ruta, debemos guárdala para utilizarla en el siguiente comando.
 #En mi caso: /home/vboxuser/miniconda3/envs/Act2/share/trimmomatic-0.40-0/adapters/TruSeq3-PE.fa
 
-# 6.3. Ejecutar Trimmomatic en tus cinco muestras
+# 6.3. Ejecutamos Trimmomatic para nuestras cinco muestras:
 for i in $(cat muestras.txt); do
     trimmomatic PE -threads 4 -phred33 \
     ${i}_R1.fastq.gz ${i}_R2.fastq.gz \
@@ -59,12 +60,12 @@ for i in $(cat muestras.txt); do
     LEADING:20 TRAILING:20 SLIDINGWINDOW:4:20 MINLEN:50
 done
 
-# 6.4. Comprobar que Trimmomatic ha generado los archivos
+# 6.4. Comprobamos que Trimmomatic ha generado los archivos.
 (Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ ls Trimmed_Trimmomatic/
 
-# 6.5. Realizar FastQC de las lecturas filtradas. 
+# 6.5. Realizamos FastQC de las lecturas filtradas. 
 (Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ fastqc Trimmed_Trimmomatic/*fastq.gz --outdir Quality/Filtered/ --threads 4
 
-# 7. Generar el informe MultiQC. Ahora agruparemos todos los resultados de FastQC en un informe:
+# 7. Generamos el informe MultiQC. Ahora agruparemos todos los resultados de FastQC en un informe:
 
 (Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ multiqc Quality/Filtered/ -o MultiQC_Trimmomatic
