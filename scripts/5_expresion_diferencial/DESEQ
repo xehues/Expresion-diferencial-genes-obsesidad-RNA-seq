@@ -1,0 +1,307 @@
+# --------------------------------------------------
+# 1. Configuración inicial
+# --------------------------------------------------
+
+# Establecemos la carpeta de trabajo
+setwd("~/Desktop/Act2")
+
+# Instalamos BiocManager si no está instalado
+if (!require("BiocManager", quietly = TRUE)) {
+  install.packages("BiocManager")}
+
+# Instalamos DESeq2
+if (!requireNamespace("DESeq2", quietly = TRUE)) {
+  BiocManager::install("DESeq2")}
+
+# Instalamos tximport
+if (!requireNamespace("tximport", quietly = TRUE)) {
+  BiocManager::install("tximport")
+}
+
+# Instalamos ggplot2
+if (!requireNamespace("ggplot2", quietly = TRUE)) {
+  install.packages("ggplot2")
+}
+
+# Instalamos pheatmap
+if (!requireNamespace("pheatmap", quietly = TRUE)) {
+  install.packages("pheatmap")
+}
+
+# Cargamos las librerías
+library(DESeq2)
+library(tximport)
+library(ggplot2)
+library(pheatmap)
+
+# --------------------------------------------------
+# 2. Importación de los datos
+# --------------------------------------------------
+
+# Importamos el diseño experimental
+metadata <- read.csv("Design.csv")
+head(metadata)
+
+**Yo he editado el archivo "Design.csv" para que solo tenga las muestras que a nosotras nos interesa: Obesos1 y Obesos2
+
+# Establecemos los nombres de las muestras como nombres de fila
+rownames(metadata) <- metadata$Sample
+
+# Creamos la variable que identifica los grupos
+metadata$group <- ifelse(
+  metadata$Condition == "Sobrepeso/Obeso1",
+  "Obeso1",
+  "Obeso2"
+)
+
+# Convertimos el grupo en factor
+metadata$group <- factor(
+  metadata$group,
+  levels = c("Obeso1", "Obeso2")
+)
+
+# Comprobamos los metadatos
+metadata
+
+# Importamos la correspondencia entre transcritos y genes
+tx2gene <- read.delim(
+  "Transcrito_a_Gen.tsv",
+  header = FALSE,
+  sep = "\t",
+  col.names = c("TXNAME", "GENEID"))
+
+head(tx2gene)
+
+# Indicamos la ubicación de los archivos quant.sf
+files <- file.path("Salmon", metadata$group, metadata$Sample, "quant.sf")
+
+# Esto asigna a cada archivo el nombre de su muestra.
+names(files) <- metadata$Sample
+
+# Comprobamos que existen los cinco archivos
+files
+file.exists(files)
+
+# Importamos y agrupamos los transcritos por gen
+txi <- tximport(
+  files,
+  type = "salmon",
+  tx2gene = tx2gene)
+
+# Comprobamos los resultados
+head(txi$counts)
+
+
+# --------------------------------------------------
+# 3. Preparación de los datos para DESeq2
+# --------------------------------------------------
+
+# Extraemos la matriz de recuentos de Salmon
+counts <- txi$counts
+
+# Comprobamos los primeros genes
+head(counts)
+
+# Número de genes y muestras
+cat("Genes en la matriz:", nrow(counts), "\n")
+cat("Muestras en la matriz:", ncol(counts), "\n")
+
+# Comprobamos el número de muestras por grupo
+print(table(metadata$group))
+
+# Comprobamos los genes detectados en cada muestra
+cat("Genes con 0 conteos en todas las muestras:",
+    sum(rowSums(counts) == 0), "\n")
+colSums(counts > 0)
+
+# Comprobamos los recuentos totales por muestra
+colSums(counts)
+
+# 3.1. Visualización del tamaño de las librerías
+
+## Creamos una tabla con el tamaño de las librerías
+lib <- data.frame(Sample = colnames(counts), millones = colSums(counts) / 1e6,
+group = metadata[colnames(counts), "group"])
+
+# Representamos el gráfico
+ggplot(lib, aes(x = Sample, y = millones, fill = group)) +
+  geom_col() +
+  labs(y = "Millones de recuentos", x = "Muestras", title = "Tamaño de librería por muestra") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+# --------------------------------------------------
+# 4. Análisis de expresión diferencial
+# --------------------------------------------------
+
+# Creamos el objeto DESeq2
+dds <- DESeqDataSetFromTximport(txi, colData = metadata, design = ~ group)
+
+# Comprobamos el objeto
+dds
+
+4.2. Filtrar genes con baja expresión
+# Número de genes antes del filtrado
+n_antes <- nrow(dds)
+
+# Eliminamos genes con pocos recuentos
+dds <- dds[rowSums(counts(dds) > 10) >= 3, ]
+
+# Comprobamos cuántos genes quedan
+cat("Genes antes del filtrado:", n_antes, "| Genes después:", nrow(dds), "\n")
+
+4.3. Normalización y transformación VST
+
+# Transformación para el análisis exploratorio?????????
+if (nrow(dds) >= 1000) {
+  vsd <- vst(dds, blind = TRUE)
+} else {
+  vsd <- varianceStabilizingTransformation(
+    dds,
+    blind = TRUE
+  )
+}
+
+
+# Análisis de componentes principales
+
+pca_data <- plotPCA(
+  vsd,
+  intgroup = "group",
+  returnData = TRUE
+)
+
+# Porcentaje de varianza explicado
+pct_var <- round(
+  100 * attr(pca_data, "percentVar"),
+  1
+)
+
+4.4. Análisis PCA
+# Representación gráfica
+ggplot(pca_data, aes(x = PC1, y = PC2, colour = group, label = name)) +
+  geom_point(size = 4) +
+  geom_text(vjust = -1, size = 3) +
+  xlab(paste0("PC1: ", pct_var[1], "% varianza")) +
+  ylab(paste0("PC2: ", pct_var[2], "% varianza")) +
+  ggtitle("PCA: Obeso1 frente a Obeso2") +
+  theme_minimal()
+
+# Ejecutamos el análisis diferencial
+dds <- DESeq(dds)
+
+# Comparamos Obeso2 frente a Obeso1
+res <- results(
+  dds,
+  contrast = c("group", "Obeso2", "Obeso1"),
+  alpha = 0.05
+)
+
+# Resumen estadístico
+summary(res)
+
+res <- res[order(res$padj), ]
+
+# Convertimos los resultados en una tabla
+res_df <- as.data.frame(res)
+
+# Añadimos el nombre del gen
+res_df$Gene.Name <- rownames(res_df)
+
+# Mostramos los resultados
+head(res_df, 10)
+
+# 6. Visualización de los resultados
+# 6.1. Histograma de valores p
+hist(
+  res$pvalue[res$baseMean > 1],
+  breaks = 20,
+  main = "Distribución de valores p",
+  xlab = "Valor p",
+  col = "lightblue",
+  border = "white"
+)
+
+# 6.2. Identificar los genes diferencialmente expresados
+# Ordenamos los resultados
+res_ordered <- res_df[
+  order(res_df$padj, -abs(res_df$log2FoldChange)),
+]
+
+# Seleccionamos los genes significativos
+deg <- res_df[
+  !is.na(res_df$padj) &
+  res_df$padj < 0.05 &
+  abs(res_df$log2FoldChange) > 1,
+]
+
+# Número de genes sobreexpresados e infraexpresados
+n_up <- sum(deg$log2FoldChange > 0)
+n_down <- sum(deg$log2FoldChange < 0)
+
+cat(
+  "DEGs totales:", nrow(deg),
+  "| Sobreexpresados:", n_up,
+  "| Infraexpresados:", n_down,
+  "\n"
+)
+
+# 6.3. Volcano plot
+if (!requireNamespace("EnhancedVolcano", quietly = TRUE)) {
+  BiocManager::install("EnhancedVolcano")
+}
+
+library(EnhancedVolcano)
+
+EnhancedVolcano(
+  res_df,
+  lab = res_df$Gene.Name,
+  x = "log2FoldChange",
+  y = "pvalue",
+  title = "Expresión diferencial: Obeso2 vs Obeso1",
+  subtitle = "Genes relacionados con la obesidad",
+  pCutoff = 0.05,
+  FCcutoff = 1,
+  labSize = 3,
+  xlab = bquote(~Log[2]~ "Fold Change"),
+  ylab = bquote(~-Log[10]~italic(P))
+)
+
+# 6.4. Heatmap de los genes significativos
+library(pheatmap)
+
+# Seleccionamos los genes significativos
+genes_deg <- deg$Gene.Name
+
+# Extraemos sus valores de expresión transformados
+mat_deg <- assay(vsd)[genes_deg, , drop = FALSE]
+
+# Escalamos la expresión de cada gen
+mat_deg_scaled <- t(scale(t(mat_deg)))
+
+# Eliminamos posibles filas sin varianza
+mat_deg_scaled <- mat_deg_scaled[
+  complete.cases(mat_deg_scaled),
+  ,
+  drop = FALSE
+]
+
+# Anotación de las muestras
+annotation_col <- data.frame(
+  Grupo = metadata[colnames(mat_deg_scaled), "group"]
+)
+
+rownames(annotation_col) <- colnames(mat_deg_scaled)
+
+# Creamos el heatmap
+pheatmap(
+  mat_deg_scaled,
+  cluster_rows = TRUE,
+  cluster_cols = TRUE,
+  show_rownames = TRUE,
+  annotation_col = annotation_col,
+  color = colorRampPalette(
+    c("blue", "white", "red")
+  )(50),
+  main = "Genes diferencialmente expresados"
+)
