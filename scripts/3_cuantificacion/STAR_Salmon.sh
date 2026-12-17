@@ -16,7 +16,6 @@
 
     # Leemos obesos2
 (Act2) vboxuser@Ubuntu:~/SecyOmicas/Act2$ for i in $(cat obesos2_muestras.txt); do
-
     salmon quant \
         -t Referencia.fasta \
         -l A \
