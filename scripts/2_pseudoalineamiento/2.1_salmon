@@ -28,17 +28,8 @@
 # Se prepara un fichero Design_Obesos.csv
 (TallerGrupal) vboxuser@Ubuntu:~/Act2$ awk -F',' 'NR==1 || $2=="Sobrepeso/Obeso1" || $2=="Sobrepeso/Obeso2"' Design.csv > Design_Obesos.csv
 
-
-(TallerGrupal) vboxuser@Ubuntu:~/Act2$ salmon quant \
-  -i indice_salmon \
-  -l A \
-  -1 AbrahamSimpson_R1.fastq.gz \
-  -2 AbrahamSimpson_R2.fastq.gz \
-  --geneMap Transcrito_a_Gen.tsv \
-  -p 4 \
-  -o resultados_salmon/AbrahamSimpson
-
-for muestra in $(tail -n +2 Design_Obesos.csv | cut -d',' -f1)
+# Se ejecuta primero para los ficheros que no han necesitado ser sincronizados previamente
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ for muestra in AbrahamSimpson HomerSimpson
 do
     echo "Cuantificando: $muestra"
 
@@ -52,8 +43,28 @@ do
       -o "resultados_salmon/${muestra}"
 done
 
+# Se repite para las muestras que han necesitado ser sincronizadas previamente
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ for muestra in MargeSimpson PattyBouvier SelmaBouvier
+do
+    echo "Cuantificando: $muestra"
+
+    salmon quant \
+      -i indice_salmon \
+      -l A \
+      -1 "FASTQ_Sincronizados/${muestra}_R1.fastq.gz" \
+      -2 "FASTQ_Sincronizados/${muestra}_R2.fastq.gz" \
+      --geneMap Transcrito_a_Gen.tsv \
+      -p 4 \
+      -o "resultados_salmon/${muestra}"
+done
+
+# 4. Consultar las tasas de mapeo
+# resultados_salmon/AbrahamSimpson/logs/salmon_quant.log:mapping rate: 99.8485%
+# resultados_salmon/HomerSimpson/logs/salmon_quant.log:mapping rate: 99.9242%
+# resultados_salmon/MargeSimpson/logs/salmon_quant.log:mapping rate: 100.0000%
+# resultados_salmon/PattyBouvier/logs/salmon_quant.log:mapping rate: 100.0000%
+# resultados_salmon/SelmaBouvier/logs/salmon_quant.log:mapping rate: 100.0000%
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ grep -i "mapping rate" resultados_salmon/*/logs/*
 
 
 
-5. Consultar las tasas de mapeo
-(Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ grep -i "mapping rate" Salmon/*/*/logs/salmon_quant.log
