@@ -111,7 +111,7 @@ cat("Genes diferencialmente expresados:", nrow(res_sig), "\n")
 # --------------------------------------------------
 
 # Transformamos los recuentos para su visualización
-vsd <- vst(dds, blind = FALSE)
+vsd <- varianceStabilizingTransformation(dds, blind = FALSE)
 
 # Obtenemos los datos del PCA
 pca <- plotPCA( vsd, intgroup = "condition", returnData = TRUE )
