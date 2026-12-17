@@ -26,15 +26,32 @@
 # FastQC, es una herramienta bioinformática para evaluar la calidad de datos crudos de secuenciación masiva
 	# *fastq.gz: que use TODO lo que termine con fastq.gz
 	#  --outdir Quality/Raw/  Indica la carpeta de destino donde se guardarán los resultados (.html y .zip).
-	# -t: cuántos CPU threds se usan. Se asignan 32 hilos para acelerar la ejecución.
+	# -t: cuántos CPU threds se usan. Se asignan 4 hilos para acelerar la ejecución.
 
-(TallerGrupal) vboxuser@Ubuntu:~/Act2$ fastqc *fastq.gz --outdir Quality/Raw/ -t 32
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ fastqc *fastq.gz --outdir Quality/Raw/ -t 4
 
 
 # 5. Ejecutamos MutliQC para que genere un reporte de la calidad de todas las secuencias:
 
 (TallerGrupal) vboxuser@Ubuntu:~/Act2$ multiqc Quality/Raw/ -o Quality/multiqc
 
+
+# 6. IMPORTANTE: problema de sincronización en las lecturas, que no permite una ejecución exitosa para tres de las muestas
+#             Ejemplo de error que se genera con salmon: Incompatible record set sizes: 1328 != 1352
+# Sincronización de las lecturas utilizando los identificadores
+
+# Inclusión de bbmap en el entorno actual
+conda install -c conda-forge -c bioconda \
+  --override-channels bbmap
+
+# Se crea una carpeta para disponer de los archivos emparejados
+mkdir -p FASTQ_Sincronizados
+
+
+
+
+
+CÓDIGO ANTERIOR------------------
 
 # 6. Control de calidad con fastp o Trimmomatic:	
 
