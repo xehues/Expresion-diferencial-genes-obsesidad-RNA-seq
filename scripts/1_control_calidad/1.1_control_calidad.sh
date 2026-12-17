@@ -36,16 +36,91 @@
 (TallerGrupal) vboxuser@Ubuntu:~/Act2$ multiqc Quality/Raw/ -o Quality/multiqc
 
 
-# 6. IMPORTANTE: problema de sincronización en las lecturas, que no permite una ejecución exitosa para tres de las muestas
+# 6. IMPORTANTE: problema de sincronización en las lecturas para Marge, Patty y Selma, que no permite una ejecución exitosa para tres de las muestas
 #             Ejemplo de error que se genera con salmon: Incompatible record set sizes: 1328 != 1352
 # Sincronización de las lecturas utilizando los identificadores
 
 # Inclusión de bbmap en el entorno actual
-conda install -c conda-forge -c bioconda \
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ conda install -c conda-forge -c bioconda \
   --override-channels bbmap
 
 # Se crea una carpeta para disponer de los archivos emparejados
-mkdir -p FASTQ_Sincronizados
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ mkdir -p FASTQ_Sincronizados
+
+# Sincronización para Marge, Patty y Selma
+# Sincronizar las tres muestras
+# Documentación del comando a utilizar:
+# repair.sh: Ejecuta el script de BBTools diseñado para reparar archivos FASTQ paired-end que están desordenados o tienen lecturas huérfanas tras un filtrado previo.
+# in1 Archivo de entrada con las lecturas directas (R1) originales (desordenadas o con lecturas sueltas).
+# in2 Archivo de entrada con las lecturas inversas (R2) originales.
+# out1 Ruta y nombre del nuevo archivo de salida R1 limpio y sincronizado (lo guarda comprimido dentro de la carpeta FASTQ_Sincronizados/).
+# out2 Ruta y nombre del nuevo archivo de salida R2 limpio y sincronizado, con las parejas exactamente en el mismo orden que out1.
+# outs Archivo de salida donde se guardan las lecturas solteras (singletons), es decir, aquellas lecturas de R1 o R2 cuya pareja desapareció durante la limpieza previa.
+# repair=t: Activa explícitamente el modo de reparación (t = true, verdadero), indicando al programa que utilice los identificadores de las lecturas para emparejarlas de nuevo aunque estén desordenadas.
+
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ for muestra in MargeSimpson PattyBouvier SelmaBouvier
+do
+    echo "=================================="
+    echo "Sincronizando muestra: $muestra"
+
+    repair.sh \
+      in1="${muestra}_R1.fastq.gz" \
+      in2="${muestra}_R2.fastq.gz" \
+      out1="FASTQ_Sincronizados/${muestra}_R1.fastq.gz" \
+      out2="FASTQ_Sincronizados/${muestra}_R2.fastq.gz" \
+      outs="FASTQ_Sincronizados/${muestra}_singletons.fastq.gz" \
+      repair=t
+
+    if [ $? -ne 0 ]; then
+        echo "ERROR al sincronizar $muestra"
+        break
+    fi
+
+    echo "Sincronización finalizada: $muestra"
+done
+
+# MargeSimpson: Singletons:             	152 reads (5.67%) 	22952 bases (5.67%)
+# PattyBouvier: Singletons:             	152 reads (5.71%) 	22952 bases (5.71%)
+# SelmaBouvier: Singletons:             	152 reads (5.67%) 	22952 bases (5.67%)
+
+# Comprobación de las parejas recuperadas
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ for muestra in MargeSimpson PattyBouvier SelmaBouvier
+do
+    echo "===== $muestra ====="
+
+    for par in R1 R2
+    do
+        echo -n "$par: "
+
+        zcat "FASTQ_Sincronizados/${muestra}_${par}.fastq.gz" |
+        awk 'END {print NR/4}'
+    done
+done
+
+# ===== MargeSimpson =====
+# R1: 1264
+# R2: 1264
+# ===== PattyBouvier =====
+# R1: 1256
+# R2: 1256
+# ===== SelmaBouvier =====
+# R1: 1264
+# R2: 1264
+
+# 7. Se repite el control de calidad para las muestras sincronizadas
+
+# Creación de un directorio específico
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ mkdir -p Quality/Sincronizados
+
+# Control de calidad para los FASTQ sincronizados
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ fastqc FASTQ_Sincronizados/*_R*.fastq.gz --outdir Quality/Sincronizados -t 4
+
+# Se repite el multiqc para ver el informe de calidad
+(TallerGrupal) vboxuser@Ubuntu:~/Act2$ multiqc Quality/Sincronizados/ \
+  -o Quality/multiqc_sincronizados
+
+
+
 
 
 
