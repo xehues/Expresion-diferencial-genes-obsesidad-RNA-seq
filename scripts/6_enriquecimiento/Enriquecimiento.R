@@ -11,12 +11,12 @@ for (p in pkgs_bioc) {
 # 2. Cambiamos los nombres de los genes a ENTREZID
 
   # 2.1. Datos que habría que importar
-  # results y res_df: resultados (con el ID de los Genes) y dataframe de los resultados
-  # DEGs: lista de los nombres de los genes diferencialmente expresados
+  # res_df: resultados (con el ID de los Genes) y dataframe de los resultados
+  # res_sig: DEGs
 
   # 2.2.Transformamos los nombres de los genes del tipo SYMBOL al tipo ENTREZ
-genes <- rownames(results)
-deg_genes <- rownames(DEGs)
+genes <- res_df$Gene
+deg_genes <- rownames(res_sig)
 
 map <- bitr(genes, # lista de genes
      fromType = "SYMBOL", # tipo de la entrada (ej: PCSK1)
@@ -39,10 +39,10 @@ deg_entrez  <- unique(map$ENTREZID[map$SYMBOL  %in% deg_genes])
 length(deg_entrez) # 7
 
 # Comprobaciones
-cat("Genes totales:", nrow(results), "\n")
-cat("Genes con FDR < 0.05:", sum(results$FDR < 0.05), "\n")
+cat("Genes totales:", nrow(res), "\n")
+cat("Genes con FDR < 0.05:", sum(res$FDR < 0.05), "\n")
 cat("Genes con FDR < 0.05 y |logFC| > 1:",
-    sum(results$FDR < 0.05 & abs(results$logFC) > 1), "\n")
+    sum(res$FDR < 0.05 & abs(res$logFC) > 1), "\n")
 intersect(deg_entrez, universe_entrez) # miramos si los DEGs se encuentran dentro de los genes
 
 # 3. USANDO LA BASE DE DATOS GENE ONTOLOTY--------------------------------------
@@ -103,19 +103,18 @@ cnetplot(e_reactome_symbol, showCategory = 6)
 
 # 1. Con EdgeR tenemos el FC y F. Caclulamos 'stat' como: sign(res_df$logFC) * sqrt(res_df$F)
 #    También generamos una columna "Gene.Id"
-res_df$Gene.ID <- rownames(res_df)
 res_df$stat <- sign(res_df$logFC) * sqrt(res_df$F) 
 res_df
 
 # 2. Generamos la lista de genes, que tendrá el nombre del gen (en SYMBOL), 
 #    stat, y el ID en ENTREZ
-gl <- merge(res_df[, c("Gene.ID", "stat")], map, 
-            by.x = "Gene.ID", # res_df tenia en Gene.ID los IDs del gen, y luego stat
+gl <- merge(res_df[, c("Gene", "stat")], map, 
+            by.x = "Gene", # res_df tenia en Gene los IDs del gen, y luego stat
             by.y = "SYMBOL")  # Map tenia en SYMBOL los IDs del gen y luego ENTREZID
-gl
+head(gl)
 gl <- gl[!is.na(gl$stat), ] # se quitan los que tentgan stat 0/NA
 gl <- gl[!duplicated(gl$ENTREZID), ] # Eliminamos duplicados por ENTREZID (manteniendo el valor de mayor |log2FC|)
-gl
+head(gl)
 geneList <- sort(setNames(gl$stat, gl$ENTREZID), decreasing = TRUE) # Matriz que ordena los genes por valor de  stat
 geneList
 
@@ -163,10 +162,10 @@ gsea_reactome <- gsePathway(
 
 gsea_reactome
 
-  # 4.1. Dot plot del GSEA con Reactome
+  # 4.1. Dot plot del GSEA con GO
 dotplot(gsea_reactome, showCategory = 10) +
   ggtitle("GSEA Reactome") +
   theme(axis.text.y = element_text(size = 8))
 
-  # 4.2. Dot plot del GSEA con Reactome
+  # 4.2. Dot plot del GSEA con GO
 ridgeplot(gsea_reactome, showCategory = 6) + ggtitle("GSEA Reactome") + theme(axis.text.y = element_text(size = 8))
