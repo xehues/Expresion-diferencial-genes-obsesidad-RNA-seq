@@ -10,6 +10,7 @@ También menciona que al ser datos ficticios la calidad de las secuencias será 
 Para poder ejecutar este código correctamente, se recomienda tener la siguiente **organización de carpetas**:
 
 Act2
+
 │ 
 
 ├── muestras.txt
