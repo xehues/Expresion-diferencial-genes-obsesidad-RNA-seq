@@ -19,12 +19,13 @@ Los personajes se agrupan en 3 pefiles metabólicos:
 
 En nuestro proyecto debemos comparar los grupos de Obeso1 y Obeso2: 
 
-<figure>
-    <img width="488" height="128" alt="image"
-    src="https://github.com/user-attachments/assets/d2185c31-3cab-40ff-8c4f-283bacd5b57c"
-         alt="Albuquerque, New Mexico">
-    <figcaption>Resumen de los datos proporcionados.</figcaption>
-</figure>
+| Muestra       | Condition | Edad | Sexo | Lote |
+|---------------|----------------|--|---------|-|
+|AbrahamSimpson |Sobrepeso/Obeso1|80|Masculino|1|
+| HomerSimpson  |Sobrepeso/Obeso1|40|Masculino|1|
+| MargeSimpson  |Sobrepeso/Obeso2|38| Femenino|1|
+| PattyBouvier  |Sobrepeso/Obeso2|40| Femenino|1|
+| SelmaBouvier  |Sobrepeso/Obeso2|40| Femenino|1|
 
 ## Pasos
 ### 1. Control de calidad
