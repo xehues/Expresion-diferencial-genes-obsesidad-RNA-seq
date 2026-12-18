@@ -22,7 +22,7 @@ library(ggplot2)
 # 4.TABLA que relaciona los identificadores de transcritos RefSeq: Transcrito_a_Gen.tsv
 tx2gene  <- read.delim( 
   "D:/UNIR/1rQuatri/SecyOmicas/Actividades_SecyOmicas/Act2_SecyOmicas/TallerGrupal_Ficheros/Transcrito_a_Gen.tsv",
-  header = TRUE
+  header = FALSE, sep = "\t", col.names = c("TXNAME", "GENEID")
 )
 head(tx2gene)
 
@@ -189,8 +189,12 @@ fit <- glmQLFit(dge, design_matrix, robust = TRUE)
 qlf <- glmQLFTest(fit, coef = "ConditionObeso2")
 
 # 4. Obtenemos los resultados
-results <- topTags(qlf, n = Inf)$table
-results 
+res <- topTags(qlf, n = Inf)$table
+res 
+
+  # Le añadimos una columna de genes 
+res$Gene <- rownames(res)
+res
 
 # Podemos guardar los resultados en un csv
 #write.csv(results, "Resultados_edgeR.csv")
@@ -209,24 +213,23 @@ results
   # PValue	Valor p: probabilidad de observar un resultado tan extremo como el obtenido si no existiera diferencia real de expresión.
       # - PValue < 0.05: resultado estadísticamente significativo sin corregir por comparaciones múltiples.
       # - PValue ≥ 0.05: no alcanza ese umbral.
-  # FDR	Valor p ajustado por comparaciones múltiples mediante el método de Benjamini-Hochberg. Seria el P adg de DeSEQ
+  # FDR	Valor p ajustado por comparaciones múltiples mediante el método de Benjamini-Hochberg. Seria EQUIVALENTE PadJ de DeSEQ
       # - FDR < 0.05: evidencia estadística significativa después de corregir las comparaciones múltiples.
       # - FDR ≥ 0.05: no se considera estadísticamente significativo con ese umbral.
 
-
 # 5. SELECCIÓN DE DEGS-------------------------------------------------------------
   # 5.2. Convertimos los resultados en un data.frame
-res_df <- as.data.frame(results)
+res_df <- as.data.frame(res)
 
   # 5.2. Seleccionamos los genes diferencialmente expresados (DEGs), en base a un umbral 
   #      FDR < 0.05 y logFC > 1
-DEGs <- res_df[which(results$FDR < 0.05 & abs(results$logFC) > 1), ]
+res_sig <- res_df[which(res$FDR < 0.05 & abs(res$logFC) > 1), ]
 
   # 5.3. Calculamos el número de genes sobreexpresados e infraexpresados
-n_up   <- sum(DEGs$logFC > 0)
-n_down <- sum(DEGs$logFC < 0)
-cat("DEGs totales:", nrow(DEGs), "| sobreexpresados:", n_up, "| infraexpresados:", n_down, "\n")
-DEGs
+n_up   <- sum(res_sig$logFC > 0)
+n_down <- sum(res_sig$logFC < 0)
+cat("DEGs totales:", nrow(res_sig), "| sobreexpresados:", n_up, "| infraexpresados:", n_down, "\n")
+res_sig
 
   # Podemos guardar los DEGs en un csv
 #write.csv(DEGs, "DEGs.csv")
@@ -254,11 +257,10 @@ library(EnhancedVolcano)
 
   # 2.2. Hacemos el Volcano plot de los resultados comparando el log2foldchange
   #      con el FDR. 
-EnhancedVolcano(res_df, lab=row.names(res_df), x='logFC', y='FDR')
+EnhancedVolcano(res_df, lab=res_df$Gene, x='logFC', y='FDR')
 
   # 2.3. Podemos repetir el proceso con los DEGs
-EnhancedVolcano(DEGs, lab=row.names(DEGs), x='logFC', y='FDR')
-
+EnhancedVolcano(res_sig, lab=res_sig$Gene, x='logFC', y='FDR')
 
 # 3. HEATMAP------------------------------------------------------------------
   # 3.1. Cargamos la libreria
@@ -270,7 +272,7 @@ logCPM
 dim(logCPM) # 37 x 5 
 
   # 3.3. Obtenemos los identificadores de los genes
-deg_ids <- intersect(rownames(DEGs), rownames(logCPM))
+deg_ids <- intersect(rownames(res_sig), rownames(logCPM))
 deg_ids
 
   # 3.4. Extraer la expresión de los DEGs
@@ -303,4 +305,4 @@ pheatmap(mat_deg, show_rownames = TRUE,
          cluster_cols = TRUE,
          annotation_col = annotation_col,
          color = colorRampPalette(c("blue", "white", "red"))(50),
-         main = "DEGs")
+         main = "Heatmap de los DEGs")
