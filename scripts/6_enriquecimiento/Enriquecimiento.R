@@ -12,6 +12,7 @@ for (p in pkgs_bioc) {
 
   # 2.1. Datos que habría que importar
   # results y res_df: resultados (con el ID de los Genes) y dataframe de los resultados
+  # DEGs: lista de los nombres de los genes diferencialmente expresados
 
   # 2.2.Transformamos los nombres de los genes del tipo SYMBOL al tipo ENTREZ
 genes <- rownames(results)
