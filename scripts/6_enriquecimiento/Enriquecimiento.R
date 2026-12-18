@@ -162,10 +162,10 @@ gsea_reactome <- gsePathway(
 
 gsea_reactome
 
-  # 4.1. Dot plot del GSEA con GO
+  # 4.1. Dot plot del GSEA con Reactome
 dotplot(gsea_reactome, showCategory = 10) +
   ggtitle("GSEA Reactome") +
   theme(axis.text.y = element_text(size = 8))
 
-  # 4.2. Dot plot del GSEA con GO
+  # 4.2. Dot plot del GSEA con Reactome
 ridgeplot(gsea_reactome, showCategory = 6) + ggtitle("GSEA Reactome") + theme(axis.text.y = element_text(size = 8))
