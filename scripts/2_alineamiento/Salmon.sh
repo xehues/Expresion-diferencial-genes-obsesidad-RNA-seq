@@ -24,8 +24,7 @@
 -p 8 --validateMappings \
 -o Salmon/Obeso1/HomerSimpson
 
-## Cuantificar las muestras del Grupo Obeso2
-**Si no usamos las de Trimmomatic sale que no se puede porque no coinciden R1 y R2 --> Hay que usar las de trimmomatic?????**
+## Cuantificar las muestras del Grupo Obeso2: Si no usamos las de Trimmomatic sale que no se puede porque no coinciden R1 y R2 --> Hay que usar las de trimmomatic
 
 (Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ salmon quant -i salmon_index -l A \
 -1 Trimmed_Trimmomatic/MargeSimpson_R1_paired.fastq.gz \
