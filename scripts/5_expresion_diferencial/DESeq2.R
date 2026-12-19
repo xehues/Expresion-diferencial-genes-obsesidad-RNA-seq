@@ -27,7 +27,7 @@ library(pheatmap)
 # Importamos el diseño experimental
 metadata <- read.csv("Design.csv")
 
-# Nosotros hemos editado el archivo "Design.csv" para que solo tenga las muestras que a nosotras nos interesa: Obesos1 y Obesos2
+# Nosotros hemos editado el archivo "Design.csv" para que solo tenga las muestras que a nosotras nos interesan: Obesos1 y Obesos2
 
 # Establecemos los nombres de las muestras como nombres de fila
 rownames(metadata) <- metadata$Sample
@@ -79,7 +79,7 @@ dds <- dds[rowSums(counts(dds) > 10) >= 3, ]
 dds <- DESeq(dds)
 
 # Comparamos Obeso2 frente a Obeso1
-res <- results(dds, contrast = c("condition", "Obeso2", "Obeso1"))
+res <- results(dds, contrast = c("condition", "Obeso2", "Obeso1"), alpha = 0,05)
 
 # Ordenamos los resultados según el p-valor ajustado
 res <- res[order(res$padj), ]
@@ -91,20 +91,40 @@ res_df <- as.data.frame(res)
 res_df$Gene <- rownames(res_df)
 
 # --------------------------------------------------
-# 6. Guardar resultados
+# # 6. Identificación de genes diferencialmente expresados
 # --------------------------------------------------
 
-# Guardamos todos los resultados del análisis
-write.csv(res_df, "Resultados_completos.csv", row.names = FALSE )
+# Ordenamos los resultados
+res_ordered <- res_df[
+  order(res_df$padj, -abs(res_df$log2FoldChange)),]
 
-# Seleccionamos los genes significativamente expresados
-res_sig <- res_df[!is.na(res_df$padj) & res_df$padj < 0.05, ]
+# Seleccionamos los genes significativos
+# Criterios: padj < 0.05 y |log2FoldChange| > 1
+
+res_sig <- res_df[
+  !is.na(res_df$padj) &
+    res_df$padj < 0.05 &
+    abs(res_df$log2FoldChange) > 1,]
+
+# Guardamos los resultados completos
+write.csv(res_df,
+  "Resultados_completos.csv",
+  row.names = FALSE)
 
 # Guardamos los genes significativos
-write.csv(res_sig, "Genes_significativos.csv", row.names = FALSE )
+write.csv(res_sig,
+  "Genes_significativos.csv",
+  row.names = FALSE)
 
-# Mostramos el número de genes significativos
-cat("Genes diferencialmente expresados:", nrow(res_sig), "\n")
+# Número de genes sobreexpresados e infraexpresados
+n_up <- sum(res_sig$log2FoldChange > 0)
+n_down <- sum(res_sig$log2FoldChange < 0)
+
+cat(
+  "DEGs totales:", nrow(res_sig),
+  "| Sobreexpresados:", n_up,
+  "| Infraexpresados:", n_down,
+  "\n")
 
 # -------------------------------------------------
 # 7. Análisis de componentes principales (PCA)
@@ -114,10 +134,18 @@ cat("Genes diferencialmente expresados:", nrow(res_sig), "\n")
 vsd <- varianceStabilizingTransformation(dds, blind = FALSE)
 
 # Obtenemos los datos del PCA
-pca <- plotPCA( vsd, intgroup = "condition", returnData = TRUE )
+pca <- plotPCA( vsd, intgroup = "condition", returnData = TRUE)
+percentVar <- round(100 * attr(pca, "percentVar"), 1)
 
-# Representamos el PCA
-ggplot(pca, aes(PC1, PC2, colour = condition, label = name)) + geom_point(size = 4) + geom_text(vjust = -1) + theme_minimal() + ggtitle("PCA: Obeso1 frente a Obeso2")
+# Representamos el PCA con los porcentajes en los ejes
+ggplot(pca, aes(PC1, PC2, colour = condition, label = name)) +
+  geom_point(size = 4) +
+  geom_text_repel(vjust = -1, show.legend = FALSE) +
+  scale_colour_manual(values = c("Obeso1" = "#F8766D", "Obeso2" = "#00BFC4")) +
+  xlab(paste0("PC1: ", percentVar[1], "% variance")) +
+  ylab(paste0("PC2: ", percentVar[2], "% variance")) +
+  theme_minimal() +
+  ggtitle("PCA: Obeso1 frente a Obeso2")
 
 # -------------------------------------------------
 # 8. Volcano Plot
@@ -136,7 +164,9 @@ EnhancedVolcano(
 # --------------------------------------------------
 
 # Seleccionamos los genes significativos
-genes <- res_sig$Gene
+genes <- intersect(
+  res_sig$Gene,
+  rownames(vsd))
 
 # Extraemos los valores transformados de expresión
 mat <- assay(vsd)[genes, , drop = FALSE]
@@ -150,8 +180,16 @@ mat <- mat[complete.cases(mat), , drop = FALSE]
 # Creamos la anotación de los grupos experimentales
 annotation_col <- data.frame( Grupo = metadata[colnames(mat), "condition"], row.names = colnames(mat) )
 
+# Comprobamos el número de genes representados
+cat("Genes representados en el heatmap:",
+  nrow(mat),
+  "\n")
+
 # Representamos el heatmap
 pheatmap(
   mat, 
+  cluster_rows = TRUE,
+  cluster_cols = TRUE,
+  show_rownames = TRUE,
   annotation_col = annotation_col, 
   main = "Genes diferencialmente expresados")
