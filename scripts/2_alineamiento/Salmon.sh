@@ -1,5 +1,3 @@
-Ensamblaje/Mapeo???
-
 # 1. Preparamos nuestro entorno de trabajo e instalamos Salmon
 (Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ conda install -c bioconda salmon
 (Act2) vboxuser@Ubuntu2026:~/Desktop/Act2$ salmon --version
