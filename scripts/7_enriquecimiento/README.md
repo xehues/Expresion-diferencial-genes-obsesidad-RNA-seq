@@ -1,4 +1,4 @@
-Herramientas: clusterProfiler, Enrichr, gprofiler
+**Herramientas:** clusterProfiler, Enrichr, gprofiler
 
 - Análisis de enriquecimiento funcional y rutas metabólicas (opcional): 
 
