@@ -1,4 +1,4 @@
-Herramientas recomendadas: FastQC, MultiQC, Fastp, Trimmomatic
+**Herramientas recomendadas**: FastQC, MultiQC, Fastp, Trimmomatic
 
 
 Sergio recomendó FASTQ. 
