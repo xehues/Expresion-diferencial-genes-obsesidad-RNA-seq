@@ -1,0 +1,541 @@
+---
+title: "DESeq2"
+author: "Roberto"
+date: "2026-12-19"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# ANALISIS DE EXPRESION DIFERENCIAL MEDIANTE RNA-seq
+
+Comparacion: Obeso1 frente a Obeso2
+
+Grupo Obeso1:
+  Abraham Simpson
+  Homer Simpson
+
+Grupo Obeso2:
+   Marge Simpson
+   Patty Bouvier
+   Selma Bouvier
+
+Cuantificacion: Salmon
+Importacion: tximport
+Analisis diferencial: DESeq2
+Visualizacion: ggplot2, EnhancedVolcano y pheatmap
+
+# Instalación y carga de librerías
+
+## Instalación de todo lo necesario
+
+```{r results = 'hide'}
+# Establecemos la carpeta de trabajo, en caso de no estar en la misma carpeta
+#getwd()
+#setwd("~/Desktop/Act2")
+
+# Instalamos todo lo necesario
+
+if (!require("BiocManager", quietly = TRUE)) {install.packages("BiocManager")}
+if (!requireNamespace("DESeq2", quietly = TRUE)) {BiocManager::install("DESeq2")}
+if (!requireNamespace("tximport", quietly = TRUE)) {BiocManager::install("tximport")}
+if (!requireNamespace("ggplot2", quietly = TRUE)) {install.packages("ggplot2")}
+if (!requireNamespace("EnhancedVolcano", quietly = TRUE)) { BiocManager::install("EnhancedVolcano") }
+if (!requireNamespace("pheatmap", quietly = TRUE)) {install.packages("pheatmap")}
+
+```
+
+## Cargamos las librerias necesarias y se crea directorio con resultados
+
+```{r results = FALSE}
+library(DESeq2)
+library(tximport)
+library(ggplot2)
+library(ggrepel) #La librería ggrepel es una extensión de ggplot2 en R diseñada para evitar que las etiquetas de texto se superpongan en los gráficos.
+library(EnhancedVolcano)
+library(pheatmap)
+
+# Creamos una carpeta para guardar los resultados
+
+dir.create(
+  "Resultados_DESeq2",
+  showWarnings = FALSE
+)
+```
+
+# 2. IMPORTACION DEL DISENO EXPERIMENTAL
+
+```{r results = 'hide'}
+# Utilizamos el archivo que contiene exclusivamente las cinco muestras Obeso1 y Obeso2.
+
+metadata <- read.csv("Design_Obesos.csv", stringsAsFactors = FALSE)
+
+# Establecemos los nombres de las muestras como nombres de fila
+
+rownames(metadata) <- metadata$Sample
+
+```
+
+## Creamos la variable condition
+
+Obeso2 sera el grupo de referencia.
+
+Esto permite interpretar los cambios como:
+
+log2FoldChange positivo: mayor expresion en Obeso1
+log2FoldChange negativo: mayor expresion en Obeso2
+
+```{r results = 'hide'}
+
+metadata$condition <- metadata$Condition
+
+metadata$condition[metadata$condition == "Sobrepeso/Obeso1"] <- "Obeso1"
+
+metadata$condition[metadata$condition == "Sobrepeso/Obeso2"] <- "Obeso2"
+
+```
+
+## Convertimos condition en factor
+
+```{r results = 'hide'}
+
+metadata$condition <- factor(metadata$condition,  levels = c("Obeso2", "Obeso1"))
+
+```
+
+# 3. IMPORTACION DE LA CORRESPONDENCIA TRANSCRITO-GEN
+
+Mantenemos tximport porque nuestras cuantificaciones proceden de Salmon y queremos analizarlas por gen.
+
+```{r results = 'hide'}
+
+tx2gene <- read.delim(
+  "Transcrito_a_Gen.tsv",
+  header = FALSE,
+  sep = "\t",
+  col.names = c("TXNAME", "GENEID"),
+  stringsAsFactors = FALSE
+)
+
+```
+
+# 4. LOCALIZACION DE LOS ARCHIVOS SALMON
+
+```{r results = 'hide'}
+
+files <- paste0(metadata$Sample, "_quant.sf")
+
+# Asignamos a cada archivo el nombre de su muestra
+
+names(files) <- metadata$Sample
+
+# Comprobamos que existen todos los archivos
+
+file.exists(files)
+
+# Detenemos el analisis si falta algun archivo
+
+stopifnot(all(file.exists(files)))
+
+```
+
+# 5. IMPORTACION DE CUANTIFICACIONES CON TXIMPORT
+
+```{r results = 'hide'}
+
+# Importamos los archivos quant.sf y agregamos las estimaciones de transcritos a nivel de gen.
+
+txi <- tximport(
+  files,
+  type = "salmon",
+  tx2gene = tx2gene
+)
+
+# Comprobamos que las columnas coinciden exactamente con las muestras del diseño
+
+stopifnot(
+  identical(
+    colnames(txi$counts),
+    rownames(metadata)
+  )
+)
+
+```
+
+# 6. CREACION DEL OBJETO DESEQ2
+
+
+```{r results = 'hide'}
+
+# Esta funcion incorpora las estimaciones de Salmon utilizando la informacion preparada por tximport
+
+dds <- DESeqDataSetFromTximport(
+  txi,
+  colData = metadata,
+  design = ~ condition
+)
+
+```
+
+# 7. FILTRADO DE GENES CON BAJA EXPRESION
+
+```{r results = 'hide'}
+
+#filtro menos restrictivo: conservar genes con al menos 10 recuentos en un minimo de dos muestras.
+
+genes_antes <- nrow(dds)
+
+dds <- dds[
+  rowSums(counts(dds) >= 10) >= 2,
+]
+
+genes_despues <- nrow(dds)
+
+```
+
+```{r }
+
+cat(
+  "Genes antes del filtrado:", genes_antes,
+  "\nGenes despues del filtrado:", genes_despues,
+  "\n"
+)
+
+```
+# 8. NORMALIZACION Y ANALISIS DIFERENCIAL
+
+```{r results = 'hide'}
+
+dds <- DESeq(dds)
+
+# Extraemos los recuentos normalizados
+
+counts_normalizados <- counts(
+  dds,
+  normalized = TRUE
+)
+
+
+# Guardamos la matriz normalizada
+
+write.csv(
+  counts_normalizados,
+  "Resultados_DESeq2/Recuentos_normalizados.csv"
+)
+
+```
+
+# 9. RESULTADOS DE EXPRESION DIFERENCIAL
+
+```{r }
+
+# Obeso1 frente a Obeso2.
+
+res <- results(
+  dds,
+  contrast = c("condition", "Obeso1", "Obeso2"),
+  alpha = 0.05
+)
+
+# Ordenamos por significacion estadistica
+
+res <- res[order(res$padj), ]
+
+
+# Convertimos los resultados en data frame
+
+res_df <- as.data.frame(res)
+
+
+# Incorporamos el nombre de los genes
+
+res_df$Gene <- rownames(res_df)
+
+
+# Mostramos los resultados
+
+head(res_df)
+
+
+# Resumen estadistico
+
+summary(res)
+
+```
+
+# 10. IDENTIFICACION DE GENES DIFERENCIALES
+
+```{r }
+
+# padj < 0.05
+# |log2FoldChange| > 1
+
+res_sig <- res_df[
+  !is.na(res_df$padj) &
+    !is.na(res_df$log2FoldChange) &
+    res_df$padj < 0.05 &
+    abs(res_df$log2FoldChange) > 1,
+]
+
+# Numero de genes con mayor expresion en Obeso1
+
+n_up <- sum(
+  res_sig$log2FoldChange > 0
+)
+
+
+# Numero de genes con mayor expresion en Obeso2
+
+n_down <- sum(
+  res_sig$log2FoldChange < 0
+)
+
+
+# Mostramos el resumen
+
+cat(
+  "Genes diferenciales:", nrow(res_sig),
+  "\nMayor expresion en Obeso1:", n_up,
+  "\nMayor expresion en Obeso2:", n_down,
+  "\n"
+)
+
+```
+
+```{r results = 'hide'}
+
+# Guardamos los resultados completos
+
+write.csv(
+  res_df,
+  "Resultados_DESeq2/Resultados_completos.csv",
+  row.names = FALSE
+)
+
+
+# Guardamos los genes significativos
+
+write.csv(
+  res_sig,
+  "Resultados_DESeq2/Genes_significativos.csv",
+  row.names = FALSE
+)
+
+```
+
+# 11. TRANSFORMACION VST
+
+```{r results = 'hide'}
+
+# Como tenemos pocos genes, utilizamos la funcion completa de transformacion estabilizadora. blind = TRUE para el analisis exploratorio.
+
+vsd <- varianceStabilizingTransformation(
+  dds,
+  blind = TRUE
+)
+
+```
+
+# 12. ANALISIS DE COMPONENTES PRINCIPALES
+
+PlotPCA para estudiar la agrupacion de las muestras.
+
+```{r results = 'hide'}
+
+pca <- plotPCA(
+  vsd,
+  intgroup = "condition",
+  returnData = TRUE
+)
+
+
+# Porcentaje de variabilidad explicado
+
+percentVar <- round(
+  100 * attr(pca, "percentVar"),
+  1
+)
+
+
+# Creamos el grafico
+
+grafico_pca <- ggplot(
+  pca,
+  aes(
+    x = PC1,
+    y = PC2,
+    colour = condition,
+    label = name
+  )
+) +
+  geom_point(size = 4) +
+  ggrepel::geom_text_repel(
+    show.legend = FALSE
+  ) +
+  scale_colour_manual(
+    values = c(
+      "Obeso1" = "#F8766D",
+      "Obeso2" = "#00BFC4"
+    )
+  ) +
+  xlab(
+    paste0(
+      "PC1: ",
+      percentVar[1],
+      "% varianza"
+    )
+  ) +
+  ylab(
+    paste0(
+      "PC2: ",
+      percentVar[2],
+      "% varianza"
+    )
+  ) +
+  theme_minimal() +
+  ggtitle(
+    "PCA: Obeso1 frente a Obeso2"
+  )
+
+
+# Guardamos el grafico
+
+ggsave(
+  "Resultados_DESeq2/PCA.png",
+  plot = grafico_pca,
+  width = 8,
+  height = 6,
+  dpi = 300
+)
+
+
+```
+
+
+```{r }
+
+# Mostramos el PCA
+
+print(grafico_pca)
+
+
+```
+
+# 13. VOLCANO PLOT
+
+```{r }
+
+# Excluimos genes sin valores validos para el grafico
+
+res_volcano <- res_df[
+  !is.na(res_df$padj) &
+    !is.na(res_df$log2FoldChange),
+]
+
+
+# Solo generamos el grafico si existen datos
+
+if (nrow(res_volcano) > 0) {
+
+  grafico_volcano <- EnhancedVolcano(
+    res_volcano,
+    lab = res_volcano$Gene,
+    x = "log2FoldChange",
+    y = "padj",
+    title = "Obeso1 frente a Obeso2",
+    pCutoff = 0.05,
+    FCcutoff = 1
+  )
+
+  print(grafico_volcano)
+
+  ggsave(
+    "Resultados_DESeq2/Volcano.png",
+    plot = grafico_volcano,
+    width = 9,
+    height = 7,
+    dpi = 300
+  )
+
+} else {
+
+  message(
+    "No existen resultados validos para el volcano plot."
+  )
+
+}
+
+```
+
+# 14. HEATMAP DE EXPRESION GENICA
+
+```{r}
+
+# Identificamos genes significativos
+
+genes <- intersect(
+  res_sig$Gene,
+  rownames(vsd)
+)
+
+titulo_heatmap <- "Genes con mayor variabilidad"
+
+# Extraemos los valores transformados de expresión
+
+mat <- assay(vsd)[
+  genes,
+  ,
+  drop = FALSE
+]
+
+
+# Estandarizamos la expresión de cada gen
+
+mat <- t(scale(t(mat)))
+
+
+# Eliminamos los genes con valores no definidos
+
+mat <- mat[
+  complete.cases(mat),
+  ,
+  drop = FALSE
+]
+
+
+# Preparamos la anotacion de las muestras
+
+annotation_col <- data.frame(
+  Grupo = metadata[
+    colnames(mat),
+    "condition"
+  ],
+  row.names = colnames(mat)
+)
+
+# Comprobamos el número de genes representados
+
+cat("Genes representados en el heatmap:",
+    nrow(mat),
+    "\n")
+
+
+# Generamos el heatmap
+
+pheatmap(
+  mat,
+  cluster_rows = TRUE,
+  cluster_cols = TRUE,
+  show_rownames = TRUE,
+  annotation_col = annotation_col,
+  main = titulo_heatmap,
+  width = 9,
+  height = 7
+)
+
+
+```
+
+
