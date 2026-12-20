@@ -58,9 +58,16 @@ library(EnhancedVolcano)
 library(pheatmap)
 
 # Creamos una carpeta para guardar los resultados
+run <- Sys.getenv(
+  "RUN_DIR_DESEQ2",
+  "resultados/Salmon_DESeq2"
+)
+
+out <- file.path(run, "Resultados_DESeq2")
 
 dir.create(
-  "Resultados_DESeq2",
+  out,
+  recursive = TRUE,
   showWarnings = FALSE
 )
 ```
@@ -70,7 +77,7 @@ dir.create(
 ```{r results = 'hide'}
 # Utilizamos el archivo que contiene exclusivamente las cinco muestras Obeso1 y Obeso2.
 
-metadata <- read.csv("Design_Obesos.csv", stringsAsFactors = FALSE)
+metadata <- read.csv("datos/referencias/Design_Obesos.csv", stringsAsFactors = FALSE)
 
 # Establecemos los nombres de las muestras como nombres de fila
 
@@ -112,7 +119,7 @@ Mantenemos tximport porque nuestras cuantificaciones proceden de Salmon y querem
 ```{r results = 'hide'}
 
 tx2gene <- read.delim(
-  "Transcrito_a_Gen.tsv",
+  "datos/referencias/Transcrito_a_Gen.tsv",
   header = FALSE,
   sep = "\t",
   col.names = c("TXNAME", "GENEID"),
@@ -125,7 +132,12 @@ tx2gene <- read.delim(
 
 ```{r results = 'hide'}
 
-files <- paste0(metadata$Sample, "_quant.sf")
+files <- file.path(
+  run,
+  "Quant_Salmon",
+  metadata$Sample,
+  "quant.sf"
+)
 
 # Asignamos a cada archivo el nombre de su muestra
 
