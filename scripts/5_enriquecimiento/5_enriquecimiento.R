@@ -8,12 +8,30 @@ library(ReactomePA)
 library(enrichplot)
 library(ggplot2)
 
-run <- Sys.getenv(
-  "RUN_DIR",
-  "resultados/STAR_Salmon_edgeR"
+pipeline <- match.arg(
+  Sys.getenv("PIPELINE", "edgeR"),
+  c("edgeR", "DESeq2")
 )
 
-input <- file.path(run, "Resultados_edgeR")
+if (pipeline == "edgeR") {
+
+  run <- Sys.getenv(
+    "RUN_DIR",
+    "resultados/STAR_Salmon_edgeR"
+  )
+
+  input <- file.path(run, "Resultados_edgeR")
+
+} else {
+
+  run <- Sys.getenv(
+    "RUN_DIR_DESEQ2",
+    "resultados/Salmon_DESeq2"
+  )
+
+  input <- file.path(run, "Resultados_DESeq2")
+
+}
 
 out <- file.path(run, "Resultados_enriquecimiento")
 
@@ -36,13 +54,36 @@ res_sig <- read.csv(
   file.path(input, "Genes_significativos.csv")
 )
 
-res <- res_df
+if (pipeline == "edgeR") {
 
-# Comprobamos que existen las columnas necesarias
-stopifnot(
-  all(c("Gene", "logFC", "FDR", "F") %in% colnames(res_df)),
-  "Gene" %in% colnames(res_sig)
-)
+  stopifnot(
+    all(
+      c("Gene", "logFC", "FDR", "F") %in%
+        colnames(res_df)
+    )
+  )
+
+} else {
+
+  stopifnot(
+    all(
+      c("Gene", "log2FoldChange", "padj", "stat") %in%
+        colnames(res_df)
+    )
+  )
+
+  # Adaptamos las columnas de DESeq2
+  # para utilizar el mismo código posterior
+
+  res_df$logFC <- res_df$log2FoldChange
+
+  res_df$FDR <- res_df$padj
+
+}
+
+stopifnot("Gene" %in% colnames(res_sig))
+
+res <- res_df
 
 
 # ==============================================================================
@@ -429,7 +470,11 @@ if (nrow(e_reactome_df) > 0) {
 # Calculamos un estadístico con dirección a partir
 # del estadístico F y el signo del logFC.
 
-res_df$stat <- sign(res_df$logFC) * sqrt(res_df$F)
+if (pipeline == "edgeR") {
+
+  res_df$stat <- sign(res_df$logFC) * sqrt(res_df$F)
+
+}
 
 # Asociamos cada estadístico con su identificador ENTREZID
 
@@ -675,7 +720,10 @@ write.csv(
 
 writeLines(
   c(
-    "Análisis de enriquecimiento funcional a partir de edgeR",
+    paste(
+      "Análisis de enriquecimiento funcional a partir de ",
+      pipeline
+    ),
     "Contraste: Obeso1 frente a Obeso2",
     "Organismo: Homo sapiens",
     "Bases de datos: Gene Ontology y Reactome",
@@ -683,7 +731,11 @@ writeLines(
     "Corrección por comparaciones múltiples: Benjamini-Hochberg",
     "Umbral de significación: 0.05",
     "Tamaño mínimo de conjuntos génicos: 1",
-    "Estadístico GSEA: sign(logFC) * sqrt(F)",
+    if (pipeline == "edgeR") {
+      "Estadístico GSEA: sign(logFC) * sqrt(F)"
+    } else {
+      "Estadístico GSEA: estadístico de Wald de DESeq2"
+    },
     "Semilla GSEA: 42",
     "Limitación: panel reducido de genes candidatos",
     "Interpretación exploratoria"
