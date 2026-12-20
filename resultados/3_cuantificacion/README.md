@@ -1,25 +1,15 @@
-# Cuantificación con Salmon
+# Resultados de cuantificación
 
-Este directorio contiene los resultados de
-cuantificación de las cinco muestras analizadas.
+Este directorio contiene los resultados de cuantificación 
+obtenidos mediante los dos pipelines bioinformáticos
+utilizados para comparar los grupos Obeso1 y Obeso2.
 
-## Grupo Obeso1
+## Pipeline 1. Salmon 
 
-- Abraham
-- Homer
+Resultados del pseudoalineamiento de secuencias y 
+cuantificación realizado mediante Salmon. 
 
-## Grupo Obeso2
+## Pipeline 2. STAR + SalmonedgeR
 
-- Marge
-- Patty
-- Selma
-
-## Herramienta
-
-Salmon.
-
-## Archivos principales
-
-- quant.sf: cuantificación por transcrito.
-- quant.genes.sf: cuantificación por gen,
-  cuando se utiliza --geneMap.
+Resultados del alineamiento de secuencias realizado 
+con STAR y su posterior cuantificación realizada mediante Salmon. 

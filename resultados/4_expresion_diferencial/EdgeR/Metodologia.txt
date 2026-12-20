@@ -1,0 +1,8 @@
+Recuentos originales con corrección por longitud mediante offsets
+Contraste: Obeso1 frente a Obeso2
+Normalización: TMM
+Filtrado: filterByExpr
+Prueba estadística: quasi-likelihood F-test
+Ajuste del modelo: glmQLFit, robust = TRUE
+Corrección por comparaciones múltiples: Benjamini-Hochberg
+Umbral: FDR < 0.05 y |logFC| > 1

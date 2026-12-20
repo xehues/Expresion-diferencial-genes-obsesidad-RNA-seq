@@ -1,0 +1,12 @@
+Análisis de enriquecimiento funcional a partir de edgeR
+Contraste: Obeso1 frente a Obeso2
+Organismo: Homo sapiens
+Bases de datos: Gene Ontology y Reactome
+Métodos: ORA y GSEA
+Corrección por comparaciones múltiples: Benjamini-Hochberg
+Umbral de significación: 0.05
+Tamaño mínimo de conjuntos génicos: 1
+Estadístico GSEA: sign(logFC) * sqrt(F)
+Semilla GSEA: 42
+Limitación: panel reducido de genes candidatos
+Interpretación exploratoria
