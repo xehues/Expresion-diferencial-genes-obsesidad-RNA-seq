@@ -5,7 +5,7 @@ import gzip
 from itertools import zip_longest
 
 
-def records(path):
+def records(path, mate):
     with gzip.open(path, "rt") as handle:
         seen = set()
 
@@ -32,8 +32,14 @@ def records(path):
 
             name = header.split()[0].removeprefix("@")
 
-            if name.endswith(("/1", "/2")):
-                name = name[:-2]
+            # Comprobar que la lectura pertenece al archivo correcto
+            if not name.endswith(f"/{mate}"):
+                raise ValueError(
+                    f"Lectura incorrecta en R{mate}: {name}"
+                )
+
+            # Eliminar el sufijo y comparar los identificadores
+            name = name[:-2]
 
             if name in seen:
                 raise ValueError(
@@ -68,8 +74,8 @@ def main():
     count = 0
 
     for a, b in zip_longest(
-        records(args.r1),
-        records(args.r2)
+        records(args.r1, 1),
+        records(args.r2, 2)
     ):
 
         if a is None or b is None or a[0] != b[0]:

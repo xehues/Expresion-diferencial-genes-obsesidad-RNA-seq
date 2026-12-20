@@ -1,310 +1,631 @@
+
 # ==============================================================================
-# OBTENCIÓN Y PROCESAMIENTO DE DATOS
+# 1. LIBRERIAS Y RUTAS
 # ==============================================================================
 
-# 1. Limpiamos el entorno 
-rm(list=ls())
-
-# 2. Instalamos las librerías necesarias si no las tienes descargadas
-#if (!require("BiocManager", quietly = TRUE)) {install.packages("BiocManager")}
-#if (!requireNamespace("edgeR", quietly = TRUE)) {BiocManager::install("edgeR")}
-#if (!requireNamespace("tximport", quietly = TRUE)) {BiocManager::install("tximport")}
-#if (!requireNamespace("ggplot2", quietly = TRUE)) {install.packages("ggplot2")}
-#if (!requireNamespace("EnhancedVolcano", quietly = TRUE)) { BiocManager::install("EnhancedVolcano") }
-#if (!requireNamespace("pheatmap", quietly = TRUE)) {install.packages("pheatmap")}
-
-# 3. Cargamos las librerías necesarias
 library(tximport)
 library(edgeR)
 library(ggplot2)
+library(ggrepel)
+library(pheatmap)
+
+run <- Sys.getenv("RUN_DIR", "resultados/STAR_Salmon_edgeR")
+
+out <- file.path(run, "Resultados_edgeR")
+dir.create(out, recursive = TRUE, showWarnings = FALSE)
 
 
-# 4.TABLA que relaciona los identificadores de transcritos RefSeq: Transcrito_a_Gen.tsv
-tx2gene  <- read.delim( 
-  "D:/UNIR/1rQuatri/SecyOmicas/Actividades_SecyOmicas/Act2_SecyOmicas/TallerGrupal_Ficheros/Transcrito_a_Gen.tsv",
-  header = FALSE, sep = "\t", col.names = c("TXNAME", "GENEID")
+# ==============================================================================
+# 2. IMPORTACION DE LOS DATOS
+# ==============================================================================
+
+# Tabla que relaciona los identificadores de los transcritos con los genes
+tx2gene <- read.delim(
+  "datos/referencias/Transcrito_a_Gen.tsv",
+  header = FALSE,
+  sep = "\t",
+  col.names = c("TXNAME", "GENEID")
 )
-head(tx2gene)
 
-# 5. NECESARIO PARA LA MATRIZ DE CONTEOS----------------------------------------
-  # 5.1. Creamos una lista con los nombres de las muestras
-samples <- c(
-  "AbrahamSimpson", "HomerSimpson", "MargeSimpson", "PattyBouvier",
-  "SelmaBouvier"
+# Obtenemos los nombres de las muestras
+samples <- scan(
+  "datos/muestras.txt",
+  what = character(),
+  quiet = TRUE
 )
 
-  # 5.2. Creamos una lista con los paths a todos los "quant.sf" 
+# Rutas de los archivos de cuantificación de Salmon
 files <- file.path(
-  "D:/UNIR/1rQuatri/SecyOmicas/Actividades_SecyOmicas/Act2_SecyOmicas/Quant_STAR_Salmon",
+  run,
+  "Quant_STAR_Salmon_solapamiento",
   samples,
   "quant.sf"
 )
-files
 
-  # 5.3.Le asignamos nombre a cada path
 names(files) <- samples
 
-  # 5.4. Importamos con tximport para obtener recuentos a nivel de gen  
-    # countsFromAbundance = "no" porque vamos a conservar los recuentos estimados
-    # originales y corregir las diferencias de longitud mediante un offset en edgeR.
+# Comprobamos que existen todos los archivos
+stopifnot(all(file.exists(files)))
+
+# Importamos los recuentos originales a nivel de gen
 txi <- tximport(
   files,
-  type = "salmon", # software usado para el conteo
-  tx2gene = tx2gene, # data.frame que une el ID  del transcrito con el ID  del gen
+  type = "salmon",
+  tx2gene = tx2gene,
   countsFromAbundance = "no"
 )
 
-  # 5.5. Generamos un objeto DGEList a partir de la lista txi
-dge <- DGEListFromTximport(txi)
-dge$counts # contiene la misma info que "counts" en Tema.6 RNA-seq.R
+cat("Genes:", nrow(txi$counts), "\n")
+cat("Muestras:", ncol(txi$counts), "\n")
 
-# 6. NECESARIO PARA OBTENER LOS METADATOS---------------------------------------
-  # 6.1. Definimos el path al .csv de lDiseño experimental
-design <- read.csv("D:/UNIR/1rQuatri/SecyOmicas/Actividades_SecyOmicas/Act2_SecyOmicas/TallerGrupal_Ficheros/Design.csv")
-design
+# Consultamos el número de fragmentos por muestra
+print(colSums(txi$counts))
 
-  # 6.2. Filtramos para quitar las muestras de "normopesos"
-design <- design[design$Sample %in% samples,]
-design
+# Guardamos la matriz original de recuentos
+write.csv(
+  txi$counts,
+  file.path(out, "Recuentos_originales.csv")
+)
 
-  # 6.3. Cambiamos el nombre de las filas
+
+# ==============================================================================
+# 3. DISEÑO EXPERIMENTAL
+# ==============================================================================
+
+# Importamos los metadatos de las muestras
+design <- read.csv(
+  "datos/referencias/Design_Obesos.csv"
+)
+
+# Conservamos únicamente las muestras del análisis
+design <- design[design$Sample %in% samples, ]
+
 rownames(design) <- design$Sample
-design
 
-  # 6.4. Nos quedamos solo con la condición (Obeso1, Obeso2) 
-design <- design[, c("Condition"), drop=FALSE]
-design
+# Ordenamos las muestras y conservamos la condición experimental
+design <- design[samples, "Condition", drop = FALSE]
 
-  # 6.5. Modificamos los nombres de las condiciones
-design$Condition[design$Condition == 'Sobrepeso/Obeso1'] <- 'Obeso1'
-design$Condition[design$Condition == 'Sobrepeso/Obeso2'] <- 'Obeso2'
-design 
+# Simplificamos los nombres de los grupos
+design$Condition <- sub(
+  "Sobrepeso/",
+  "",
+  design$Condition
+)
 
-  # 6.6. Formateamos los valores de las condiciones para convertirlos en factor (tipo Clase)
-design$Condition <- factor(design$Condition, levels = c("Obeso2", "Obeso1"))
-design$Condition
+# Establecemos Obeso2 como grupo de referencia
+design$Condition <- factor(
+  design$Condition,
+  levels = c("Obeso2", "Obeso1")
+)
 
-  # 6.7. Nos aseguramos de que el orden coincide entre dge y design
-design <- design[colnames(dge$counts), ,drop = FALSE]
-design
+# Comprobamos las condiciones y el orden de las muestras
+stopifnot(!anyNA(design$Condition))
+stopifnot(identical(rownames(design), colnames(txi$counts)))
 
+# Creamos la matriz de diseño
+design_matrix <- model.matrix(
+  ~ Condition,
+  data = design
+)
 
-# 7. EXPLORACION DESCRIPTIVA----------------------------------------------------
-# Una vez que hemos formateado todo el conjunto de datos, vamos a hacer una 
-# exploración descriptiva de la información del proyecto
-
-  # 7.1. Miramos el número de genes y meustras que tenemos, y la distribución de
-  #      las condiciones
-cat("Genes en la matriz:", nrow(dge$counts), "\n")    # 37
-cat("Muestras en la matriz:", ncol(dge$counts), "\n") # 5
-print(table(design$Condition)) 
-
-  # 7.2. Genes detectados (conteo > 0) por muestra
-cat("Genes con 0 conteos en todas las muestras:", sum(rowSums(dge$counts) == 0), "\n")
-colSums(dge$counts > 0)
-
-  # 7.3. Cuántos conteos tenemos por muestra
-lib <- data.frame(millones = colSums(dge$counts) / 1e6,
-                  condition = design$Condition)
-lib
-  
-  # 7.4. Plot del tamaño de la librería
-ggplot(lib, aes(x = colnames(dge$counts), y = millones, fill = condition)) +
-  geom_col() +
-  labs(y = "Millones de conteos", title = "Tamaño de librería por muestra") +
-  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+print(design)
+print(design_matrix)
 
 
 # ==============================================================================
-# COMPROBAR SI REALMENTE ES NECESARIA LA NORMALIZACION
+# 4. CREACION DEL OBJETO DGELIST
 # ==============================================================================
 
-# 1. Comprobamos si las muestras tienen distinta profundidad de secuenciacion 
-dge$samples[, "lib.size", drop = FALSE] # Rango de 86-116
+# Utilizamos los recuentos originales y corregimos las diferencias
+# de longitud de los transcritos mediante offsets
 
-    # - Si todas las muestras tienen tamaños de biblioteca similares, hay poca
-    #   diferencia en profundidad de secuenciación.
+if ("DGEListFromTximport" %in% getNamespaceExports("edgeR")) {
 
-    # - Si algunas tienen muchas más lecturas que otras, existe una diferencia
-    #   de profundidad que debe tenerse en cuenta.
+  dge <- DGEListFromTximport(
+    txi,
+    group = design$Condition
+  )
+
+  metodo <- "Recuentos originales con corrección por longitud mediante offsets"
+
+} else {
+
+  # Alternativa para versiones anteriores de edgeR
+  txi_ajustado <- tximport(
+    files,
+    type = "salmon",
+    tx2gene = tx2gene,
+    countsFromAbundance = "lengthScaledTPM"
+  )
+
+  dge <- DGEList(
+    counts = txi_ajustado$counts,
+    group = design$Condition
+  )
+
+  metodo <- "Recuentos ajustados mediante lengthScaledTPM"
+}
+
+cat("Método:", metodo, "\n")
 
 
 # ==============================================================================
-# NORMALIZACION
+# 5. FILTRADO Y NORMALIZACION TMM
 # ==============================================================================
-# 1. Creamos matriz de diseño
-design_matrix <- model.matrix(~Condition, data = design)
-design_matrix
 
-# 2. Filtramos: no lo hago porque no nos interesa filtrar aún mas los 37 genes (que ya son pocos)
-#keep <- filterByExpr(dge,design=design_matrix)
-#dge <- dge[keep, , keep.lib.sizes = FALSE ]
+# Eliminamos los genes con expresión insuficiente para el análisis
+keep <- filterByExpr(
+  dge,
+  design = design_matrix
+)
 
-# 3. Normalizamos con TMM: normLibSizes() calcula los factores de normalización que 
-# corrigen las diferencias de composición entre bibliotecas.
-dge$samples
-dge <- normLibSizes(dge, method = "TMM")
+cat("Genes antes del filtrado:", nrow(dge), "\n")
+cat("Genes conservados:", sum(keep), "\n")
 
-  # Consultamos los factores obtenidos
-dge$samples
+# Guardamos el resultado del filtrado
+write.csv(
+  data.frame(
+    Gene = rownames(dge),
+    Conservado = keep
+  ),
+  file.path(out, "Genes_filtrados.csv"),
+  row.names = FALSE
+)
 
-# 4. Comprobamos el resultado de la normalización
-    # comparamos los tamaños de biblioteca originales con los tamaños efectivos
-    # después de aplicar TMM:
+stopifnot(any(keep))
+
+dge <- dge[keep, , keep.lib.sizes = FALSE]
+
+# Calculamos los factores de normalización TMM
+# Compatibilidad con distintas versiones de edgeR
+
+if ("normLibSizes" %in% getNamespaceExports("edgeR")) {
+
+  dge <- normLibSizes(
+    dge,
+    method = "TMM"
+  )
+
+} else {
+
+  dge <- calcNormFactors(
+    dge,
+    method = "TMM"
+  )
+
+}
+
+# Consultamos los tamaños originales y efectivos de las bibliotecas
 normalizacion <- data.frame(
   Muestra = rownames(dge$samples),
+  Condition = design$Condition,
   Tamano_biblioteca = dge$samples$lib.size,
   Factor_TMM = dge$samples$norm.factors,
   Tamano_efectivo = dge$samples$lib.size *
     dge$samples$norm.factors
 )
-normalizacion
 
-# 5. Lo podemos comprpobar representándolo gráficamente:
-ggplot(normalizacion, aes(x = Muestra, y = Tamano_efectivo,
-                          fill = Muestra)) +
-  geom_col() +
-  labs(
-    title = "Tamaño efectivo de las bibliotecas tras normalización TMM",
-    x = "Muestra",
-    y = "Tamaño efectivo"
-  ) +
-  theme_minimal() +
-  theme(
-    axis.text.x = element_text(angle = 45, hjust = 1),
-    legend.position = "none"
-  )
+print(normalizacion)
+
+# Guardamos los factores de normalización
+write.csv(
+  normalizacion,
+  file.path(out, "Factores_normalizacion.csv"),
+  row.names = FALSE
+)
+
+# Guardamos la matriz de expresión normalizada
+write.csv(
+  cpm(dge, log = FALSE),
+  file.path(out, "Expresion_normalizada_CPM.csv")
+)
 
 
 # ==============================================================================
-# EXPRESION DIFERENCIAL CON EDGER
+# 6. EXPRESION DIFERENCIAL
 # ==============================================================================
-# 1. Estimamos la dispersión de todas las muestras
-dge <- estimateDisp(dge, design_matrix)
 
-# 2. Ajustamos el modeloa los "counts" para cada gen
-fit <- glmQLFit(dge, design_matrix, robust = TRUE)
+# Estimamos la dispersión de los recuentos
+dge <- estimateDisp(
+  dge,
+  design_matrix
+)
 
-# 3. Comparamos Obeso2 frente a Obeso1
-qlf <- glmQLFTest(fit, coef = "ConditionObeso1")
+# Ajustamos el modelo lineal generalizado
+fit <- glmQLFit(
+  dge,
+  design_matrix,
+  robust = TRUE
+)
 
-# 4. Obtenemos los resultados
+# Comparamos Obeso1 frente a Obeso2
+qlf <- glmQLFTest(
+  fit,
+  coef = "ConditionObeso1"
+)
+
+# Obtenemos los resultados de todos los genes
 res <- topTags(qlf, n = Inf)$table
-res 
 
-  # Le añadimos una columna de genes 
 res$Gene <- rownames(res)
-res
 
-# Podemos guardar los resultados en un csv
-#write.csv(results, "Resultados_edgeR.csv")
-
-# Explicación de los resultados ------------------------------------------------
-  # logFC	Cambio de expresión entre Obeso1 y Obeso2 en escala logarítmica de base 2.
-      # - logFC > 0: el gen tiene mayor expresión en Obeso1.
-      # - logFC < 0: el gen tiene mayor expresión en Obeso2.
-      # - logFC = 0: no existe diferencia de expresión estimada.
-  # logCPM	Expresión media del gen en logaritmo de cuentas por millón (CPM).
-      # - Valores altos: genes con mayor expresión.
-      # - Valores bajos: genes con menor expresión.
-  # F	Estadístico de la prueba de expresión diferencial quasi-likelihood F-test.
-      # - Valores elevados de F indican mayor evidencia contra la hipótesis de ausencia de diferencias.
-      # - Valores pequeños indican menor evidencia de diferencias.
-  # PValue	Valor p: probabilidad de observar un resultado tan extremo como el obtenido si no existiera diferencia real de expresión.
-      # - PValue < 0.05: resultado estadísticamente significativo sin corregir por comparaciones múltiples.
-      # - PValue ≥ 0.05: no alcanza ese umbral.
-  # FDR	Valor p ajustado por comparaciones múltiples mediante el método de Benjamini-Hochberg. Seria EQUIVALENTE PadJ de DeSEQ
-      # - FDR < 0.05: evidencia estadística significativa después de corregir las comparaciones múltiples.
-      # - FDR ≥ 0.05: no se considera estadísticamente significativo con ese umbral.
-
-# 5. SELECCIÓN DE DEGS-------------------------------------------------------------
-  # 5.2. Convertimos los resultados en un data.frame
 res_df <- as.data.frame(res)
 
-  # 5.2. Seleccionamos los genes diferencialmente expresados (DEGs), en base a un umbral 
-  #      FDR < 0.05 y logFC > 1
-res_sig <- res_df[which(res$FDR < 0.05 & abs(res$logFC) > 1), ]
+# Seleccionamos los genes que superan ambos umbrales:
+# FDR < 0.05 y |log2FC| > 1
 
-  # 5.3. Calculamos el número de genes sobreexpresados e infraexpresados
-n_up   <- sum(res_sig$logFC > 0)
+res_sig <- res_df[
+  which(res_df$FDR < 0.05 & abs(res_df$logFC) > 1),
+]
+
+# Interpretación:
+# logFC positivo: mayor expresión en Obeso1
+# logFC negativo: mayor expresión en Obeso2
+
+n_up <- sum(res_sig$logFC > 0)
+
 n_down <- sum(res_sig$logFC < 0)
-cat("DEGs totales:", nrow(res_sig), "| sobreexpresados:", n_up, "| infraexpresados:", n_down, "\n")
-res_sig
 
-  # Podemos guardar los DEGs en un csv
-#write.csv(DEGs, "DEGs.csv")
+cat(
+  "Genes con FDR < 0.05:",
+  sum(res_df$FDR < 0.05, na.rm = TRUE),
+  "\n"
+)
 
-# 6. Calculamos los top 10 genes por FDR (desempate por |logFC|)
-res_ordered <- res_df[order(res_df$FDR, -abs(res_df$logFC)), ]
-topN <- head(res_ordered, 10)
-topN[, c("logFC", "FDR")]
-cat("Gen con menor FDR:", topN$etiqueta[1], "| log2FC =", topN$logFC[1],"\n")
-cat("De los", 10, "top, sobreexpresados:", sum(topN$logFC > 0), "\n")
+cat("DEGs totales:", nrow(res_sig), "\n")
+cat("Sobreexpresados en Obeso1:", n_up, "\n")
+cat("Sobreexpresados en Obeso2:", n_down, "\n")
+
+print(res_sig)
+
+# Guardamos los resultados completos
+write.csv(
+  res_df,
+  file.path(out, "Resultados_completos.csv"),
+  row.names = FALSE
+)
+
+# Guardamos los genes seleccionados
+write.csv(
+  res_sig,
+  file.path(out, "Genes_significativos.csv"),
+  row.names = FALSE
+)
 
 
 # ==============================================================================
-# VISUALIZACIÓN DE LOS RESULTADOS
+# 7. CLASIFICACION DE LOS GENES
 # ==============================================================================
-# 1. MA plot
-plotMD(qlf, 
-       status = decideTests(qlf),
-       main = "MA plot: Obeso1 vs Obeso2",
-       xlab = "Expresión media (log2 CPM)",
-       ylab = "log2FC (Obeso1 / Obeso2)"
-      ) 
 
-# 2. VOLCANO PLOT---------------------------------------------------------------
-  # 2.1. Cargamos las librerías necesarias 
-library(EnhancedVolcano)
+# Clasificamos los genes según la significación estadística
+# y la magnitud del cambio de expresión
 
-  # 2.2. Hacemos el Volcano plot de los resultados comparando el log2foldchange
-  #      con el FDR. 
-EnhancedVolcano(res_df, lab=res_df$Gene, x='logFC', y='FDR')
+res_df$Estado <- "No supera ambos umbrales"
 
-  # 2.3. Podemos repetir el proceso con los DEGs
-EnhancedVolcano(res_sig, lab=res_sig$Gene, x='logFC', y='FDR')
+res_df$Estado[
+  res_df$FDR < 0.05 & res_df$logFC > 1
+] <- "Mayor expresión en Obeso1"
 
-# 3. HEATMAP------------------------------------------------------------------
-  # 3.1. Cargamos la libreria
-library(pheatmap)
+res_df$Estado[
+  res_df$FDR < 0.05 & res_df$logFC < -1
+] <- "Mayor expresión en Obeso2"
 
-  # 3.2. Obtenemos la expresión normalizada en log2CPM
-logCPM <- cpm(dge, log = TRUE, prior.count = 2)
-logCPM
-dim(logCPM) # 37 x 5 
+# Colores utilizados en las visualizaciones
+colores <- c(
+  "No supera ambos umbrales" = "grey65",
+  "Mayor expresión en Obeso1" = "#D73027",
+  "Mayor expresión en Obeso2" = "#2166AC"
+)
 
-  # 3.3. Obtenemos los identificadores de los genes
-deg_ids <- intersect(rownames(res_sig), rownames(logCPM))
-deg_ids
 
-  # 3.4. Extraer la expresión de los DEGs
-mat_deg <- logCPM[deg_ids, , drop = FALSE]
-mat_deg
+# ==============================================================================
+# 8. VOLCANO PLOT
+# ==============================================================================
 
-  # 3.5. Estandarizamos/escalamos cada gen (media 0 y desviación estándar 1)
-mat_deg <- t(scale(t(mat_deg)))
-mat_deg
+volcano <- ggplot(
+  res_df,
+  aes(
+    x = logFC,
+    y = -log10(pmax(FDR, 1e-300)),
+    colour = Estado
+  )
+) +
 
-  # 3.6. Eliminamos los genes sin variabilidad
-mat_deg <- mat_deg[complete.cases(mat_deg), , drop = FALSE]
-mat_deg
+  geom_point(size = 3) +
 
-  # 3.7. Preparamos las anotaciones
-annotation_col <- data.frame(Condition = design$Condition)
-annotation_col
+  # Umbrales de log2FC
+  geom_vline(
+    xintercept = c(-1, 1),
+    linetype = "dashed"
+  ) +
 
-  # 3.8. Hacemos que las filas sean las muestras
-rownames(annotation_col) <- rownames(design)
-annotation_col
+  # Umbral de FDR
+  geom_hline(
+    yintercept = -log10(0.05),
+    linetype = "dashed"
+  ) +
 
-  # 3.9. Nos aseguramos de mantener el orden
-annotation_col <- annotation_col[colnames(mat_deg), , drop = FALSE]
-annotation_col
+  # Etiquetamos los genes que superan ambos umbrales
+  geom_text_repel(
+    data = subset(
+      res_df,
+      Estado != "No supera ambos umbrales"
+    ),
+    aes(label = Gene),
+    show.legend = FALSE,
+    max.overlaps = Inf
+  ) +
 
-  # 3.10. Generación del plot
-pheatmap(mat_deg, show_rownames = TRUE,
-         cluster_rows = TRUE,
-         cluster_cols = TRUE,
-         annotation_col = annotation_col,
-         color = colorRampPalette(c("blue", "white", "red"))(50),
-         main = "Heatmap de los DEGs")
+  scale_colour_manual(values = colores) +
+
+  labs(
+    title = "Expresión diferencial mediante edgeR",
+    subtitle = "Obeso1 frente a Obeso2",
+    x = "log2 Fold Change (Obeso1 / Obeso2)",
+    y = "-log10(FDR)",
+    colour = "Expresión diferencial",
+    caption = "Umbrales: FDR < 0.05 y |log2FC| > 1"
+  ) +
+
+  theme_minimal()
+
+ggsave(
+  file.path(out, "Volcano_edgeR.png"),
+  volcano,
+  width = 9,
+  height = 6,
+  dpi = 300
+)
+
+
+# ==============================================================================
+# 9. MA PLOT
+# ==============================================================================
+
+ma <- ggplot(
+  res_df,
+  aes(
+    x = logCPM,
+    y = logFC,
+    colour = Estado
+  )
+) +
+
+  geom_point(size = 3) +
+
+  # Línea que indica ausencia de cambio de expresión
+  geom_hline(
+    yintercept = 0,
+    linetype = "dashed"
+  ) +
+
+  # Umbrales del cambio de expresión
+  geom_hline(
+    yintercept = c(-1, 1),
+    linetype = "dotted"
+  ) +
+
+  # Etiquetamos los genes seleccionados
+  geom_text_repel(
+    data = subset(
+      res_df,
+      Estado != "No supera ambos umbrales"
+    ),
+    aes(label = Gene),
+    colour = "black",
+    show.legend = FALSE,
+    max.overlaps = Inf
+  ) +
+
+  scale_colour_manual(values = colores) +
+
+  labs(
+    title = "MA plot: Obeso1 frente a Obeso2",
+    x = "Expresión media (log2 CPM)",
+    y = "log2 Fold Change (Obeso1 / Obeso2)",
+    colour = "Expresión diferencial",
+    caption = "Umbrales: FDR < 0.05 y |log2FC| > 1"
+  ) +
+
+  theme_minimal()
+
+ggsave(
+  file.path(out, "MA_edgeR.png"),
+  ma,
+  width = 9,
+  height = 6,
+  dpi = 300
+)
+
+
+# ==============================================================================
+# 10. TAMAÑO DE LAS BIBLIOTECAS
+# ==============================================================================
+
+# Calculamos el número de fragmentos cuantificados por muestra
+lib <- data.frame(
+  Muestra = samples,
+  Fragmentos = colSums(txi$counts),
+  Condition = design$Condition
+)
+
+grafico_lib <- ggplot(
+  lib,
+  aes(
+    x = Muestra,
+    y = Fragmentos,
+    fill = Condition
+  )
+) +
+
+  geom_col() +
+
+  # Mostramos los valores encima de cada barra
+  geom_text(
+    aes(label = round(Fragmentos)),
+    vjust = -0.5
+  ) +
+
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.1))
+  ) +
+
+  scale_fill_manual(
+    values = c(
+      "Obeso1" = "#D73027",
+      "Obeso2" = "#2166AC"
+    )
+  ) +
+
+  labs(
+    title = "Fragmentos cuantificados por Salmon",
+    x = "Personaje",
+    y = "Fragmentos estimados",
+    fill = "Grupo metabólico"
+  ) +
+
+  theme_minimal() +
+
+  theme(
+    axis.text.x = element_text(
+      angle = 45,
+      hjust = 1
+    )
+  )
+
+ggsave(
+  file.path(out, "Tamano_bibliotecas.png"),
+  grafico_lib,
+  width = 9,
+  height = 6,
+  dpi = 300
+)
+
+
+# ==============================================================================
+# 11. HEATMAP
+# ==============================================================================
+
+# Obtenemos la expresión normalizada en log2CPM
+logCPM <- cpm(
+  dge,
+  log = TRUE,
+  prior.count = 2
+)
+
+# Identificadores de los genes seleccionados
+deg_ids <- intersect(
+  res_sig$Gene,
+  rownames(logCPM)
+)
+
+# Comprobamos si existen genes seleccionados
+if (length(deg_ids) > 0) {
+
+  # Extraemos sus niveles de expresión normalizada
+  mat_deg <- logCPM[deg_ids, , drop = FALSE]
+
+  # Estandarizamos cada gen mediante Z-score
+  # Media = 0 y desviación estándar = 1
+  mat_deg <- t(scale(t(mat_deg)))
+
+  # Eliminamos genes sin variabilidad
+  mat_deg <- mat_deg[
+    complete.cases(mat_deg),
+    ,
+    drop = FALSE
+  ]
+
+  # Preparamos las anotaciones correspondientes a cada muestra
+  annotation_col <- design
+
+  colnames(annotation_col) <- "Grupo metabólico"
+
+  annotation_col <- annotation_col[
+    colnames(mat_deg),
+    ,
+    drop = FALSE
+  ]
+
+  # Generamos el heatmap
+  if (nrow(mat_deg) > 0) {
+
+    pheatmap(
+      mat_deg,
+
+      show_rownames = TRUE,
+      show_colnames = TRUE,
+
+      cluster_rows = nrow(mat_deg) > 1,
+      cluster_cols = TRUE,
+
+      annotation_col = annotation_col,
+
+      annotation_colors = list(
+        "Grupo metabólico" = c(
+          "Obeso1" = "#D73027",
+          "Obeso2" = "#2166AC"
+        )
+      ),
+
+      color = colorRampPalette(
+        c("#2166AC", "white", "#D73027")
+      )(100),
+
+      legend = TRUE,
+      annotation_legend = TRUE,
+
+      angle_col = "45",
+
+      main = "Heatmap de DEGs: expresión estandarizada (Z-score)",
+
+      filename = file.path(
+        out,
+        "Heatmap_edgeR.png"
+      ),
+
+      width = 9,
+      height = 7
+    )
+
+  } else {
+
+    cat("No hay DEGs con variabilidad suficiente para generar el heatmap.\n")
+
+  }
+
+} else {
+
+  cat("No hay DEGs para generar el heatmap.\n")
+
+}
+
+
+# ==============================================================================
+# 12. INFORMACION DE METODOLOGIA Y VERSIONES
+# ==============================================================================
+
+# Guardamos la metodología utilizada en el análisis
+writeLines(
+  c(
+    metodo,
+    "Contraste: Obeso1 frente a Obeso2",
+    "Normalización: TMM",
+    "Filtrado: filterByExpr",
+    "Prueba estadística: quasi-likelihood F-test",
+    "Ajuste del modelo: glmQLFit, robust = TRUE",
+    "Corrección por comparaciones múltiples: Benjamini-Hochberg",
+    "Umbral: FDR < 0.05 y |logFC| > 1"
+  ),
+  file.path(out, "Metodologia.txt")
+)
+
+# Guardamos las versiones de R y de los paquetes utilizados
+writeLines(
+  capture.output(sessionInfo()),
+  file.path(out, "Versiones_R.txt")
+)
+
+cat("Análisis finalizado.\n")
+
+cat("Resultados guardados en:", out, "\n")
