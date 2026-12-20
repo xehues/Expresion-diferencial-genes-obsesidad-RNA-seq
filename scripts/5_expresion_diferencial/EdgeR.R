@@ -81,7 +81,7 @@ design$Condition[design$Condition == 'Sobrepeso/Obeso2'] <- 'Obeso2'
 design 
 
   # 6.6. Formateamos los valores de las condiciones para convertirlos en factor (tipo Clase)
-design$Condition <- factor(design$Condition, levels = c("Obeso1", "Obeso2"))
+design$Condition <- factor(design$Condition, levels = c("Obeso2", "Obeso1"))
 design$Condition
 
   # 6.7. Nos aseguramos de que el orden coincide entre dge y design
@@ -186,7 +186,7 @@ dge <- estimateDisp(dge, design_matrix)
 fit <- glmQLFit(dge, design_matrix, robust = TRUE)
 
 # 3. Comparamos Obeso2 frente a Obeso1
-qlf <- glmQLFTest(fit, coef = "ConditionObeso2")
+qlf <- glmQLFTest(fit, coef = "ConditionObeso1")
 
 # 4. Obtenemos los resultados
 res <- topTags(qlf, n = Inf)$table
@@ -200,9 +200,9 @@ res
 #write.csv(results, "Resultados_edgeR.csv")
 
 # Explicación de los resultados ------------------------------------------------
-  # logFC	Cambio de expresión entre Obeso2 y Obeso1 en escala logarítmica de base 2.
-      # - logFC > 0: el gen tiene mayor expresión en Obeso2.
-      # - logFC < 0: el gen tiene mayor expresión en Obeso1.
+  # logFC	Cambio de expresión entre Obeso1 y Obeso2 en escala logarítmica de base 2.
+      # - logFC > 0: el gen tiene mayor expresión en Obeso1.
+      # - logFC < 0: el gen tiene mayor expresión en Obeso2.
       # - logFC = 0: no existe diferencia de expresión estimada.
   # logCPM	Expresión media del gen en logaritmo de cuentas por millón (CPM).
       # - Valores altos: genes con mayor expresión.
@@ -246,10 +246,12 @@ cat("De los", 10, "top, sobreexpresados:", sum(topN$logFC > 0), "\n")
 # VISUALIZACIÓN DE LOS RESULTADOS
 # ==============================================================================
 # 1. MA plot
-plotMD(dge, 
-       column=1,
+plotMD(qlf, 
        status = decideTests(qlf),
-       main = "MA plot: Obeso2 vs Obeso1") 
+       main = "MA plot: Obeso1 vs Obeso2",
+       xlab = "Expresión media (log2 CPM)",
+       ylab = "log2FC (Obeso1 / Obeso2)"
+      ) 
 
 # 2. VOLCANO PLOT---------------------------------------------------------------
   # 2.1. Cargamos las librerías necesarias 
