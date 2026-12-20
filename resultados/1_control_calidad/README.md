@@ -56,7 +56,7 @@ entre archivos paired-end antes de realizar la cuantificación.
 
 ## Archivos
 
-- [MultiQC Report.pdf](MultiQC_Report.pdf):
+- [MultiQC Report.pdf](MultiQC%20Report.pdf):
   informe conjunto del control de calidad.
 
 ## Scripts relacionados
