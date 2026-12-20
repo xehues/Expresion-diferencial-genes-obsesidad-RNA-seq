@@ -167,19 +167,46 @@ write.csv(
 
 # Guardar los resultados incluso cuando no se encuentran términos
 
-guardar_resultados <- function(resultado, nombre) {
+guardar_resultados <- function(resultado, nombre, ora = FALSE) {
 
   if (is.null(resultado)) {
 
     tabla <- data.frame(
       ID = character(),
       Description = character(),
+      pvalue = numeric(),
       p.adjust = numeric()
     )
 
   } else {
 
     tabla <- as.data.frame(resultado)
+
+    if (nrow(tabla) > 0) {
+      stopifnot(
+        all(c("pvalue", "p.adjust") %in% names(tabla))
+      )
+
+      # Seleccionar únicamente términos signficativos
+
+      keep <- !is.na(tabla$pvalue) &
+        !is.na(tabla$p.adjust) &
+        tabla$pvalue < 0.05 &
+        tabla$p.adjust < 0.05
+
+      # Aplicar el criterio de qvalue en ORA
+      # cuando existen valores estimables
+
+      if (ora &&
+          "qvalue" %in% names(tabla) &&
+          any(is.finite(tabla$qvalue))) {
+
+        keep <- keep &
+          !is.na(tabla$qvalue) &
+          tabla$qvalue < 0.05
+          }
+      tabla <- tabla[keep, , drop = FALSE]
+    }
 
   }
 
@@ -192,7 +219,7 @@ guardar_resultados <- function(resultado, nombre) {
   cat(
     nombre, ":",
     nrow(tabla),
-    "términos encontrados\n"
+    "términos significativos\n"
   )
 
   return(tabla)
@@ -256,13 +283,19 @@ if (length(deg_entrez) > 0) {
 
 ego_df <- guardar_resultados(
   ego_bp,
-  "ORA_GO_Resultados.csv"
+  "ORA_GO_Resultados.csv",
+  ora = TRUE
 )
 
 # Generamos las figuras únicamente si existen resultados
 
 if (nrow(ego_df) > 0) {
-
+  ego_bp@result <- ego_bp@result[
+  ego_bp@result$ID %in% ego_df$ID,
+  ,
+  drop = FALSE
+]
+  
   print(head(ego_df))
 
   # Dot plot
@@ -332,11 +365,18 @@ if (length(deg_entrez) > 0) {
 
 e_reactome_df <- guardar_resultados(
   e_reactome,
-  "ORA_Reactome_Resultados.csv"
+  "ORA_Reactome_Resultados.csv",
+  ora = TRUE
 )
 
 if (nrow(e_reactome_df) > 0) {
 
+  e_reactome@result <- e_reactome@result[
+  e_reactome@result$ID %in% e_reactome_df$ID,
+  ,
+  drop = FALSE
+]
+  
   print(head(e_reactome_df))
 
   # Dot plot
@@ -479,6 +519,11 @@ gsea_go_df <- guardar_resultados(
 )
 
 if (nrow(gsea_go_df) > 0) {
+  gsea_go@result <- gsea_go@result[
+  gsea_go@result$ID %in% gsea_go_df$ID,
+  ,
+  drop = FALSE
+]
 
   print(head(gsea_go_df))
 
@@ -550,6 +595,11 @@ gsea_reactome_df <- guardar_resultados(
 )
 
 if (nrow(gsea_reactome_df) > 0) {
+  gsea_reactome@result <- gsea_reactome@result[
+  gsea_reactome@result$ID %in% gsea_reactome_df$ID,
+  ,
+  drop = FALSE
+]
 
   print(head(gsea_reactome_df))
 
