@@ -1,31 +1,57 @@
-# Las secuencias alineadas con STAR se cuantifican con SALMON 
+#!/usr/bin/env bash
 
-# 1. Generamos la carpeta donde guardaremos los datos de cuantificación 
+set -euo pipefail
 
-(Act2) vboxuser@Ubuntu:~/SecyOmicas/Act2$ mkdir -p Quant_STAR_Salmon
+cd "$(dirname "$0")/../.."
+
+RUN_DIR="${RUN_DIR:-resultados/STAR_Salmon_edgeR}"
 
 
-# 2. Hacemos la cuantificación 
-    # Leemos obesos1
-(Act2) vboxuser@Ubuntu:~/SecyOmicas/Act2$ for i in $(cat obesos1_muestras.txt); do
+# ==============================================================================
+# 1. CREACION DE LA CARPETA DE RESULTADOS
+# ==============================================================================
+
+if [ -d "$RUN_DIR/Quant_STAR_Salmon_solapamiento" ]; then
+    echo "Ya existe una cuantificacion. Utiliza otro RUN_DIR."
+    exit 1
+fi
+
+mkdir -p "$RUN_DIR/Quant_STAR_Salmon_solapamiento"
+
+
+# ==============================================================================
+# 2. CUANTIFICACION CON SALMON
+# ==============================================================================
+
+for i in $(cat datos/muestras.txt); do
+
+    echo "Cuantificando: $i"
+
+    # Comprobacion basica del archivo BAM
+    samtools quickcheck -v \
+        "$RUN_DIR/STAR_solapamiento/$i/Aligned.out.bam"
+
     salmon quant \
-        -t Referencia.fasta \
+        -t datos/referencias/Referencia.fasta \
         -l A \
-        -a STAR/Obeso1/${i}sample_Aligned.out.bam \
-        -o Quant_STAR_Salmon/${i}; done
+        -a "$RUN_DIR/STAR_solapamiento/$i/Aligned.out.bam" \
+        --incompatPrior 1.0 \
+        -p 2 \
+        -o "$RUN_DIR/Quant_STAR_Salmon_solapamiento/$i"
 
-    # Leemos obesos2
-(Act2) vboxuser@Ubuntu:~/SecyOmicas/Act2$ for i in $(cat obesos2_muestras.txt); do
-    salmon quant \
-        -t Referencia.fasta \
-        -l A \
-        -a STAR/Obeso2/${i}sample_Aligned.out.bam \
-        -o Quant_STAR_Salmon/${i}; done
+done
 
 
-# 3. Consultamos las estadísticas de todas las muestras
-(Act2) vboxuser@Ubuntu:~/SecyOmicas/Act2$ for i in $(cat muestras.txt); do
+# ==============================================================================
+# 3. CONSULTA DE LOS RESULTADOS
+# ==============================================================================
+
+for i in $(cat datos/muestras.txt); do
 
     echo "========== $i =========="
 
-    cat Quant_STAR_Salmon/${i}/aux_info/meta_info.json; done
+    awk -F '\t' 'NR>1 {suma+=$5} END {
+        print "Fragmentos cuantificados:", suma
+    }' "$RUN_DIR/Quant_STAR_Salmon_solapamiento/$i/quant.sf"
+
+done
