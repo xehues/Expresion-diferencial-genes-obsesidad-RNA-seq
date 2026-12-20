@@ -7,6 +7,11 @@ mediante RNA-seq.
 La actividad se desarrolla a partir de datos simulados y contempla dos
 pipelines bioinformáticos alternativos: Salmon + DESeq2 y STAR + edgeR.
 
+| Pipeline | Mapeo / alineamiento | Análisis diferencial |
+|---|---|---|
+| **Pipeline 1** | Salmon | DESeq2 |
+| **Pipeline 2** | STAR | edgeR |
+
 ## Objetivos
 
 - Realizar un análisis de calidad y mapeo de lecturas RNA-seq.
@@ -31,13 +36,13 @@ Los personajes se agrupan en tres perfiles metabólicos:
 
 En este proyecto se comparan exclusivamente los grupos Obeso1 y Obeso2.
 
-| Muestra       | Condition | Edad | Sexo | Lote |
-|---------------|----------------|--|---------|-|
-|AbrahamSimpson |Sobrepeso/Obeso1|80|Masculino|1|
-| HomerSimpson  |Sobrepeso/Obeso1|40|Masculino|1|
-| MargeSimpson  |Sobrepeso/Obeso2|38| Femenino|1|
-| PattyBouvier  |Sobrepeso/Obeso2|40| Femenino|1|
-| SelmaBouvier  |Sobrepeso/Obeso2|40| Femenino|1|
+| Muestra | Condición | Edad | Sexo | Lote |
+|---|---|---:|---|---:|
+| AbrahamSimpson | Sobrepeso/Obeso1 | 80 | Masculino | 1 |
+| HomerSimpson | Sobrepeso/Obeso1 | 40 | Masculino | 1 |
+| MargeSimpson | Sobrepeso/Obeso2 | 38 | Femenino | 1 |
+| PattyBouvier | Sobrepeso/Obeso2 | 40 | Femenino | 1 |
+| SelmaBouvier | Sobrepeso/Obeso2 | 40 | Femenino | 1 |
 
 Para el análisis se utilizan archivos FASTQ paired-end y las correspondientes
 secuencias de referencia y anotaciones génicas.
@@ -65,17 +70,21 @@ Se utilizan dos estrategias bioinformáticas:
 
 ### 3. Cuantificación
 
-Se obtiene la expresión de los genes en cada muestra mediante los
-procedimientos correspondientes a cada pipeline.
+Se estima la abundancia de transcritos y genes mediante los procedimientos
+correspondientes a cada pipeline.
 
-En el pipeline de Salmon se utiliza el archivo `Transcrito_a_Gen.tsv`
-para relacionar transcritos y genes.
+En el pipeline Salmon + DESeq2 se utiliza Salmon para cuantificar directamente
+las lecturas FASTQ. El archivo `Transcrito_a_Gen.tsv` permite relacionar
+transcritos y genes, generando los archivos `quant.sf` y `quant.genes.sf`.
 
-Se generan archivos `quant.sf` y `quant.genes.sf` con las estimaciones
-de abundancia.
+En el procedimiento basado en STAR se obtienen archivos BAM con los
+alineamientos, que pueden utilizarse para la cuantificación posterior.
 
-En el pipeline de STAR se obtienen los recuentos génicos necesarios
-para el análisis posterior con edgeR.
+También se dispone de un script que utiliza Salmon en modo alineamiento
+a partir de estos archivos BAM.
+
+Los recuentos génicos preparados para el análisis diferencial se procesan
+posteriormente mediante edgeR.
 
 ### 4. Normalización de los datos
 
@@ -111,9 +120,19 @@ biológicos asociados a la obesidad.
 
 ### 7. Análisis de enriquecimiento funcional
 
-Se contempla el análisis de enriquecimiento funcional como procedimiento
-complementario para explorar procesos biológicos y rutas metabólicas
-relacionados con los genes diferencialmente expresados.
+Se contempla un análisis complementario de enriquecimiento funcional
+a partir de los resultados de ambos pipelines.
+
+Se utilizan dos metodologías:
+
+- **ORA:** análisis de sobrerrepresentación de genes diferencialmente expresados.
+- **GSEA:** análisis de enriquecimiento a partir de una lista ordenada de genes.
+
+Se exploran procesos biológicos de Gene Ontology (GO) y rutas de Reactome
+mediante herramientas de Bioconductor.
+
+Este análisis tiene carácter exploratorio debido al reducido conjunto
+de genes estudiados.
 
 ## Resultados
 
@@ -122,12 +141,26 @@ Los resultados obtenidos se encuentran disponibles en el directorio
 
 Se incluyen:
 
-- Informes de control de calidad.
+- Informes de control de calidad mediante FastQC y MultiQC.
 - Cuantificaciones de expresión mediante Salmon.
-- Visualizaciones de los análisis realizados con DESeq2 y edgeR.
+- Resultados estadísticos de expresión diferencial obtenidos con DESeq2 y edgeR.
+- Tablas de genes diferencialmente expresados y datos de expresión normalizados.
+- Visualizaciones de los análisis: PCA, volcano plot y heatmap.
 
 Los principales resultados y su interpretación se sintetizarán
 en un póster científico.
+
+## Limitaciones
+
+El análisis utiliza datos simulados y un número reducido de muestras
+(dos en Obeso1 y tres en Obeso2).
+
+Además, los grupos presentan diferencias en su composición que pueden
+influir en los perfiles de expresión.
+
+Por tanto, los resultados deben interpretarse en el contexto de la
+actividad académica y no permiten establecer relaciones causales
+con la obesidad.
 
 ## Autores
 
@@ -136,4 +169,3 @@ en un póster científico.
 - Sara Alonso López
 - Uxue Lahidalga Pérez de San Román
 - Xenia Yan Hueso Espinosa
-
