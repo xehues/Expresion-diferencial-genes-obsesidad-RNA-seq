@@ -8,3 +8,4 @@ utilizados para la cuantificación
 - Referencia.fasta: secuencias de transcritos humanos.
 - Transcrito_a_Gen.tsv: correspondencia entre
   identificadores de transcritos y genes.
+- Design_Obesos.csv: diseño del experimento. Muestras de Obesos1 y Obesos2
