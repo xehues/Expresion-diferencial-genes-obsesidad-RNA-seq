@@ -6,7 +6,7 @@ cd "$(dirname "$0")/../.."
 
 RUN_DIR="${RUN_DIR:-resultados/STAR_Salmon_edgeR}"
 
-INPUT_DIR="$RUN_DIR/FASTQ_Sincronizados"
+INPUT_DIR="resultados/1_control_calidad/FASTQ_Sincronizados"
 
 # ==============================================================================
 # 1. PREPARACION DE LOS FASTQ
@@ -18,36 +18,17 @@ if [ -d "$RUN_DIR/STAR_solapamiento" ]; then
     exit 1
 fi
 
-mkdir -p "$INPUT_DIR"
+# Comprobamos los FASTQ generados durante el control de calidad
 
-# Eliminar las copias de lecturas ubicadas en el archivo contrario
 for i in $(cat datos/muestras.txt); do
 
-    echo "Preparando: $i"
+    echo "Verificando: $i"
 
-    for mate in 1 2; do
-
-        zcat "datos/FASTQ/${i}_R${mate}.fastq.gz" | \
-        awk -v mate="$mate" '
-            NR%4==1 {
-                conservar=($1 ~ ("/" mate "$"))
-            }
-            conservar
-        ' | gzip -c > \
-        "$INPUT_DIR/${i}_R${mate}_sync.fastq.gz"
-
-    done
-
-    # Verificamos las parejas y aleatorizamos su orden
     python3 scripts/1_control_calidad/verificar_pares.py \
-        "$INPUT_DIR/${i}_R1_sync.fastq.gz" \
-        "$INPUT_DIR/${i}_R2_sync.fastq.gz" \
-        --shuffle-to \
         "$INPUT_DIR/${i}_R1.fastq.gz" \
         "$INPUT_DIR/${i}_R2.fastq.gz"
 
 done
-
 
 # ==============================================================================
 # 2. GENERACION DEL INDICE STAR
