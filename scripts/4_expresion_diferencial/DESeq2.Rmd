@@ -38,12 +38,12 @@ Visualizacion: ggplot2, EnhancedVolcano y pheatmap
 
 # Instalamos todo lo necesario
 
-if (!require("BiocManager", quietly = TRUE)) {install.packages("BiocManager")}
-if (!requireNamespace("DESeq2", quietly = TRUE)) {BiocManager::install("DESeq2")}
-if (!requireNamespace("tximport", quietly = TRUE)) {BiocManager::install("tximport")}
-if (!requireNamespace("ggplot2", quietly = TRUE)) {install.packages("ggplot2")}
-if (!requireNamespace("EnhancedVolcano", quietly = TRUE)) { BiocManager::install("EnhancedVolcano") }
-if (!requireNamespace("pheatmap", quietly = TRUE)) {install.packages("pheatmap")}
+#if (!require("BiocManager", quietly = TRUE)) {install.packages("BiocManager")}
+#if (!requireNamespace("DESeq2", quietly = TRUE)) {BiocManager::install("DESeq2")}
+#if (!requireNamespace("tximport", quietly = TRUE)) {BiocManager::install("tximport")}
+#if (!requireNamespace("ggplot2", quietly = TRUE)) {install.packages("ggplot2")}
+#if (!requireNamespace("EnhancedVolcano", quietly = TRUE)) { #BiocManager::install("EnhancedVolcano") }
+#if (!requireNamespace("pheatmap", quietly = TRUE)) {install.packages("pheatmap")}
 
 ```
 
@@ -234,7 +234,7 @@ counts_normalizados <- counts(
 
 write.csv(
   counts_normalizados,
-  "Resultados_DESeq2/Recuentos_normalizados.csv"
+  file.path(out, "Recuentos_normalizados.csv")
 )
 
 ```
@@ -322,7 +322,7 @@ cat(
 
 write.csv(
   res_df,
-  "Resultados_DESeq2/Resultados_completos.csv",
+  file.path(out, "Resultados_completos.csv"),
   row.names = FALSE
 )
 
@@ -331,7 +331,7 @@ write.csv(
 
 write.csv(
   res_sig,
-  "Resultados_DESeq2/Genes_significativos.csv",
+  file.path(out, "Genes_significativos.csv"),
   row.names = FALSE
 )
 
@@ -415,7 +415,7 @@ grafico_pca <- ggplot(
 # Guardamos el grafico
 
 ggsave(
-  "Resultados_DESeq2/PCA.png",
+  file.path(out, "PCA.png"),
   plot = grafico_pca,
   width = 8,
   height = 6,
@@ -464,7 +464,7 @@ if (nrow(res_volcano) > 0) {
   print(grafico_volcano)
 
   ggsave(
-    "Resultados_DESeq2/Volcano.png",
+    file.path(out, "Volcano.png"),
     plot = grafico_volcano,
     width = 9,
     height = 7,
@@ -492,7 +492,7 @@ genes <- intersect(
   rownames(vsd)
 )
 
-titulo_heatmap <- "Genes con mayor variabilidad"
+titulo_heatmap <- "Heatmap de DEGs: expresión estandarizada (Z-score)"
 
 # Extraemos los valores transformados de expresión
 
@@ -536,16 +536,48 @@ cat("Genes representados en el heatmap:",
 
 # Generamos el heatmap
 
-pheatmap(
-  mat,
-  cluster_rows = TRUE,
-  cluster_cols = TRUE,
-  show_rownames = TRUE,
-  annotation_col = annotation_col,
-  main = titulo_heatmap,
-  width = 9,
-  height = 7
-)
+if (nrow(mat) > 0) {
+
+  heatmap <- pheatmap(
+    mat,
+    cluster_rows = nrow(mat) > 1,
+    cluster_cols = TRUE,
+    show_rownames = TRUE,
+    annotation_col = annotation_col,
+    annotation_colors = list(
+      Grupo = c(
+        "Obeso1" = "#D73027",
+        "Obeso2" = "#2166AC"
+      )
+    ),
+    color = colorRampPalette(
+      c("#2166AC", "white", "#D73027")
+    )(100),
+    main = titulo_heatmap,
+    angle_col = "45",
+    legend = TRUE,
+    annotation_legend = TRUE,
+    silent = TRUE
+  )
+
+  # Mostrar en el informe HTML
+  grid::grid.newpage()
+  grid::grid.draw(heatmap$gtable)
+
+  # Guardar como imagen independiente
+  ggsave(
+    file.path(out, "Heatmap.png"),
+    plot = heatmap$gtable,
+    width = 9,
+    height = 7,
+    dpi = 300
+  )
+
+} else {
+
+  message("No hay genes seleccionados para generar el heatmap.")
+
+}
 
 
 ```
