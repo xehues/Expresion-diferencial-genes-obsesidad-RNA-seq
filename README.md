@@ -31,12 +31,13 @@ Los personajes se agrupan en tres perfiles metabólicos:
 
 En este proyecto se comparan exclusivamente los grupos Obeso1 y Obeso2.
 
-| Muestra | Condición | Edad | Sexo | Lote |
-| AbrahamSimpson | Sobrepeso/Obeso1 | 80 | Masculino | 1 |
-| HomerSimpson | Sobrepeso/Obeso1 | 40 | Masculino | 1 |
-| MargeSimpson | Sobrepeso/Obeso2 | 38 | Femenino | 1 |
-| PattyBouvier | Sobrepeso/Obeso2 | 40 | Femenino | 1 |
-| SelmaBouvier | Sobrepeso/Obeso2 | 40 | Femenino | 1 |
+| Muestra       | Condition | Edad | Sexo | Lote |
+|---------------|----------------|--|---------|-|
+|AbrahamSimpson |Sobrepeso/Obeso1|80|Masculino|1|
+| HomerSimpson  |Sobrepeso/Obeso1|40|Masculino|1|
+| MargeSimpson  |Sobrepeso/Obeso2|38| Femenino|1|
+| PattyBouvier  |Sobrepeso/Obeso2|40| Femenino|1|
+| SelmaBouvier  |Sobrepeso/Obeso2|40| Femenino|1|
 
 Para el análisis se utilizan archivos FASTQ paired-end y las correspondientes
 secuencias de referencia y anotaciones génicas.
