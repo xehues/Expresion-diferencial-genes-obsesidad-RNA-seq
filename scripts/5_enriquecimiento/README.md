@@ -48,7 +48,3 @@ El script genera:
 Los resultados se guardan en el directorio
 `Resultados_enriquecimiento/` del pipeline seleccionado.
 
-## Limitaciones
-
-El análisis tiene carácter exploratorio debido al reducido
-número de genes estudiados y al uso de datos simulados.
