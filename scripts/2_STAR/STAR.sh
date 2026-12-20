@@ -45,7 +45,6 @@ STAR \
     --genomeChrBinNbits 12 \
     --outFileNamePrefix "$RUN_DIR/STAR_index/"
 
-
 # ==============================================================================
 # 3. ALINEAMIENTO CON STAR
 # ==============================================================================
@@ -73,7 +72,6 @@ for i in $(cat datos/muestras.txt); do
         --outFileNamePrefix "$RUN_DIR/STAR_solapamiento/$i/"
 
 done
-
 
 # ==============================================================================
 # 4. CONSULTA DE LOS RESULTADOS
