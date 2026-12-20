@@ -1,18 +1,21 @@
-# Resultados de edgeR
+# Resultados de expresión diferencial con edgeR
 
-Este directorio contiene los resultados estadísticos
-del análisis de expresión diferencial realizado
-mediante edgeR.
+Esta carpeta contiene los resultados del análisis de expresión
+diferencial entre los grupos Obeso1 y Obeso2 mediante edgeR,
+utilizando los datos procesados con STAR.
 
-El análisis forma parte del pipeline alternativo
-basado en alineamiento mediante STAR.
+## Archivos
 
-## Contenido
+- **Resultados_edgeR.csv:** resultados completos del análisis diferencial.
+- **DEGs.csv:** genes identificados como diferencialmente expresados.
+- **Normalizacion.csv:** resultados de la normalización de los datos.
 
-Se incorporarán los archivos de resultados
-estadísticos existentes, incluyendo las tablas
-de expresión diferencial que se hayan generado.
+## Visualización
 
-## Comparación
+Los gráficos generados se encuentran en
+`resultados/6_visualizacion/`.
 
-Obeso1 frente a Obeso2.
+## Script
+
+El código utilizado se encuentra en
+`scripts/5_expresion_diferencial/EdgeR.R`.
