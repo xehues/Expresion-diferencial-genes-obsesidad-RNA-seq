@@ -17,7 +17,7 @@ expresados entre Obeso1 y Obeso2.
 
 ### Procedimiento
 
-1. Mapeo ligero y cuantificación mediante Salmon.
+1. Pseudoalineamiento y cuantificación mediante Salmon.
 2. Importación de las cuantificaciones con tximport.
 3. Normalización mediante DESeq2.
 4. Análisis estadístico de expresión diferencial.
