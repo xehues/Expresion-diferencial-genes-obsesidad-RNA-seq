@@ -1,70 +1,83 @@
-# 1. version de salmon - salmon 2.13.0
+#!/usr/bin/env bash
 
-(TallerGrupal) vboxuser@Ubuntu:~/Act2$ salmon --version
+set -euo pipefail
 
-# 2. creacion del indice segun Referencia.fasta
-#   salmon index: Llama al subcomando de Salmon encargado de procesar las secuencias de referencia y crear una estructura de datos optimizada para realizar búsquedas 
-#   -t Referencia.fasta: Especifica el archivo de entrada en formato FASTA que contiene las secuencias de los transcritos (cDNA o mRNA) del organismo de estudio.
-#   -i indice_salmon: Define el nombre de la carpeta de salida donde Salmon guardará todos los archivos que componen el índice generado
+cd "$(dirname "$0")/../.."
 
-(TallerGrupal) vboxuser@Ubuntu:~/Act2$ salmon index -t Referencia.fasta -i indice_salmon
+THREADS="${THREADS:-1}"
 
-#  comprobacion de que se ha creado correctamente
+RUN_DIR_DESEQ2="${RUN_DIR_DESEQ2:-resultados/Salmon_DESeq2}"
 
-(TallerGrupal) vboxuser@Ubuntu:~/Act2$ ls -lh indice_salmon/
+INPUT_DIR="resultados/1_control_calidad/FASTQ_Sincronizados"
 
-# 3. Ejecución de salmon quant de la cuantificación directa partiendo de FASQ
-#	salmon quant: Es el módulo principal de Salmon que toma las lecturas de RNA-seq y calcula cuántas pertenecen a cada transcrito.
-#	-i indice_transcriptoma: Indica la ruta de la carpeta que contiene el índice generado previamente con salmon index
-#	-l A: Define el tipo de librería (library type). La A (Automatic) le indica a Salmon que analice las primeras lecturas para deducir automáticamente
-#	-1 lecturas_R1.fastq.gz: Ruta al archivo FASTQ comprimido que contiene las lecturas directas (forward / R1) de una muestra paired-end.
-#	-2 lecturas_R2.fastq.gz: Ruta al archivo FASTQ comprimido que contiene las lecturas inversas (reverse / R2) correspondientes a los mismos fragmentos de esa muestra.
-#	--geneMap Transcrito_a_Gen.tsv: Proporciona a Salmon una tabla de correspondencia de dos columnas (separadas por tabuladores: ID_transcrito y ID_gen) para que sume las estimaciones de todas las #	#	  isoformas pertenecientes a un mismo gen.
-#	-o salida/: Especifica el nombre de la carpeta de salida donde se guardarán los resultados de esa muestra (Salmon la creará automáticamente si no existe).
+INDEX_DIR="$RUN_DIR_DESEQ2/indice_salmon"
 
-# Como paso previo, se crea la carpeta donde quedaran los resultados de salmon
-(TallerGrupal) vboxuser@Ubuntu:~/Act2$ mkdir -p resultados_salmon
+OUTPUT_DIR="$RUN_DIR_DESEQ2/Quant_Salmon"
 
-# Se prepara un fichero Design_Obesos.csv
-(TallerGrupal) vboxuser@Ubuntu:~/Act2$ awk -F',' 'NR==1 || $2=="Sobrepeso/Obeso1" || $2=="Sobrepeso/Obeso2"' Design.csv > Design_Obesos.csv
 
-# Se ejecuta primero para los ficheros que no han necesitado ser sincronizados previamente
-(TallerGrupal) vboxuser@Ubuntu:~/Act2$ for muestra in AbrahamSimpson HomerSimpson
-do
+# ==============================================================================
+# 1. COMPROBACION DE LAS LECTURAS
+# ==============================================================================
+
+for muestra in $(cat datos/muestras.txt); do
+
+    python3 scripts/1_control_calidad/verificar_pares.py \
+        "$INPUT_DIR/${muestra}_R1.fastq.gz" \
+        "$INPUT_DIR/${muestra}_R2.fastq.gz"
+
+done
+
+
+# ==============================================================================
+# 2. CREACION DEL INDICE DE SALMON
+# ==============================================================================
+
+mkdir -p "$RUN_DIR_DESEQ2"
+
+salmon index \
+    -t datos/referencias/Referencia.fasta \
+    -i "$INDEX_DIR" \
+    -p "$THREADS"
+
+
+# ==============================================================================
+# 3. MAPEO Y CUANTIFICACION
+# ==============================================================================
+
+mkdir -p "$OUTPUT_DIR"
+
+for muestra in $(cat datos/muestras.txt); do
+
     echo "Cuantificando: $muestra"
 
     salmon quant \
-      -i indice_salmon \
-      -l A \
-      -1 "${muestra}_R1.fastq.gz" \
-      -2 "${muestra}_R2.fastq.gz" \
-      --geneMap Transcrito_a_Gen.tsv \
-      -p 4 \
-      -o "resultados_salmon/${muestra}"
+        -i "$INDEX_DIR" \
+        -l A \
+        -1 "$INPUT_DIR/${muestra}_R1.fastq.gz" \
+        -2 "$INPUT_DIR/${muestra}_R2.fastq.gz" \
+        --validateMappings \
+        --geneMap datos/referencias/Transcrito_a_Gen.tsv \
+        -p "$THREADS" \
+        -o "$OUTPUT_DIR/$muestra"
+
 done
 
-# Se repite para las muestras que han necesitado ser sincronizadas previamente
-(TallerGrupal) vboxuser@Ubuntu:~/Act2$ for muestra in MargeSimpson PattyBouvier SelmaBouvier
-do
-    echo "Cuantificando: $muestra"
 
-    salmon quant \
-      -i indice_salmon \
-      -l A \
-      -1 "FASTQ_Sincronizados/${muestra}_R1.fastq.gz" \
-      -2 "FASTQ_Sincronizados/${muestra}_R2.fastq.gz" \
-      --geneMap Transcrito_a_Gen.tsv \
-      -p 4 \
-      -o "resultados_salmon/${muestra}"
+# ==============================================================================
+# 4. CONSULTA DE LOS RESULTADOS
+# ==============================================================================
+
+for muestra in $(cat datos/muestras.txt); do
+
+    echo "========== $muestra =========="
+
+    grep -i "mapping rate" \
+        "$OUTPUT_DIR/$muestra/logs/salmon_quant.log"
+
+    awk -F '\t' 'NR>1 {suma+=$5} END {
+        print "Fragmentos cuantificados:", suma
+    }' "$OUTPUT_DIR/$muestra/quant.sf"
+
 done
 
-# 4. Consultar las tasas de mapeo
-# resultados_salmon/AbrahamSimpson/logs/salmon_quant.log:mapping rate: 99.8485%
-# resultados_salmon/HomerSimpson/logs/salmon_quant.log:mapping rate: 99.9242%
-# resultados_salmon/MargeSimpson/logs/salmon_quant.log:mapping rate: 100.0000%
-# resultados_salmon/PattyBouvier/logs/salmon_quant.log:mapping rate: 100.0000%
-# resultados_salmon/SelmaBouvier/logs/salmon_quant.log:mapping rate: 100.0000%
-(TallerGrupal) vboxuser@Ubuntu:~/Act2$ grep -i "mapping rate" resultados_salmon/*/logs/*
-
-
-
+echo "Cuantificación con Salmon finalizada."
