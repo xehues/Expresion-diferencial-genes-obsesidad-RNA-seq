@@ -150,18 +150,6 @@ Se incluyen:
 Los principales resultados y su interpretación se sintetizarán
 en un póster científico.
 
-## Limitaciones
-
-El análisis utiliza datos simulados y un número reducido de muestras
-(dos en Obeso1 y tres en Obeso2).
-
-Además, los grupos presentan diferencias en su composición que pueden
-influir en los perfiles de expresión.
-
-Por tanto, los resultados deben interpretarse en el contexto de la
-actividad académica y no permiten establecer relaciones causales
-con la obesidad.
-
 ## Autores
 
 - Alexandra Gabriela Macarie
