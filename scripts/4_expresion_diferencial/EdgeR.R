@@ -67,6 +67,26 @@ write.csv(
   file.path(out, "Recuentos_originales.csv")
 )
 
+write.csv(
+  txi$length,
+  file.path(out, "Longitudes_efectivas.csv")
+)
+
+write.csv(
+  txi$abundance,
+  file.path(out, "Abundancia_TPM.csv")
+)
+
+write.csv(
+  data.frame(
+    Muestra = names(files),
+    Archivo = files,
+    MD5 = unname(tools::md5sum(files))
+  ),
+  file.path(out, "Archivos_importados.csv"),
+  row.names = FALSE
+)
+
 
 # ==============================================================================
 # 3. DISEÑO EXPERIMENTAL
