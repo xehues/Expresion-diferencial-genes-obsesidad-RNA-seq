@@ -110,6 +110,12 @@ metadata$condition[metadata$condition == "Sobrepeso/Obeso2"] <- "Obeso2"
 
 metadata$condition <- factor(metadata$condition,  levels = c("Obeso2", "Obeso1"))
 
+# Comprobamos que todas las condiciones son válidas
+
+stopifnot(!anyNA(metadata$condition))
+
+print(table(metadata$condition))
+
 ```
 
 # 3. IMPORTACION DE LA CORRESPONDENCIA TRANSCRITO-GEN
@@ -157,21 +163,57 @@ stopifnot(all(file.exists(files)))
 
 ```{r results = 'hide'}
 
-# Importamos los archivos quant.sf y agregamos las estimaciones de transcritos a nivel de gen.
+# Importamos los archivos quant.sf y agregamos
+# las estimaciones de transcritos a nivel de gen.
 
 txi <- tximport(
   files,
   type = "salmon",
-  tx2gene = tx2gene
+  tx2gene = tx2gene,
+  countsFromAbundance = "no"
 )
 
-# Comprobamos que las columnas coinciden exactamente con las muestras del diseño
+# Comprobamos que las columnas coinciden exactamente
+# con las muestras del diseño
 
 stopifnot(
   identical(
     colnames(txi$counts),
     rownames(metadata)
   )
+)
+
+# Guardamos los recuentos originales
+
+write.csv(
+  txi$counts,
+  file.path(out, "Recuentos_originales.csv")
+)
+
+# Guardamos las longitudes efectivas
+
+write.csv(
+  txi$length,
+  file.path(out, "Longitudes_efectivas.csv")
+)
+
+# Guardamos las abundancias estimadas en TPM
+
+write.csv(
+  txi$abundance,
+  file.path(out, "Abundancia_TPM.csv")
+)
+
+# Identificamos los archivos de cuantificación utilizados
+
+write.csv(
+  data.frame(
+    Muestra = names(files),
+    Archivo = files,
+    MD5 = unname(tools::md5sum(files))
+  ),
+  file.path(out, "Archivos_importados.csv"),
+  row.names = FALSE
 )
 
 ```
@@ -384,14 +426,16 @@ grafico_pca <- ggplot(
 ) +
   geom_point(size = 4) +
   ggrepel::geom_text_repel(
-    show.legend = FALSE
+    show.legend = FALSE,
+    seed = 42
   ) +
   scale_colour_manual(
-    values = c(
-      "Obeso1" = "#F8766D",
-      "Obeso2" = "#00BFC4"
-    )
-  ) +
+  values = c(
+    "Obeso1" = "#D73027",
+    "Obeso2" = "#2166AC"
+  )
+) +
+labs(colour = "Grupo metabólico") +
   xlab(
     paste0(
       "PC1: ",
@@ -452,15 +496,24 @@ res_volcano <- res_df[
 if (nrow(res_volcano) > 0) {
 
   grafico_volcano <- EnhancedVolcano(
-    res_volcano,
-    lab = res_volcano$Gene,
-    x = "log2FoldChange",
-    y = "padj",
-    title = "Obeso1 frente a Obeso2",
-    pCutoff = 0.05,
-    FCcutoff = 1
-  )
-
+  res_volcano,
+  lab = res_volcano$Gene,
+  x = "log2FoldChange",
+  y = "padj",
+  title = "Expresión diferencial mediante DESeq2",
+  subtitle = "Obeso1 frente a Obeso2",
+  xlab = "Log2 Fold Change (Obeso1 / Obeso2)",
+  ylab = "-log10(p ajustado)",
+  pCutoff = 0.05,
+  FCcutoff = 1,
+  legendLabels = c(
+    "No seleccionado",
+    "|log2FC| > 1",
+    "padj < 0.05",
+    "Cumple ambos umbrales"
+  ),
+  caption = "Umbrales: padj < 0.05 y |log2FC| > 1"
+)
   print(grafico_volcano)
 
   ggsave(
@@ -468,7 +521,8 @@ if (nrow(res_volcano) > 0) {
     plot = grafico_volcano,
     width = 9,
     height = 7,
-    dpi = 300
+    dpi = 300,
+    bg = "white"
   )
 
 } else {
@@ -581,5 +635,52 @@ if (nrow(mat) > 0) {
 
 
 ```
+# 15. DIAGNOSTICO DE DISPERSION
 
+```{r}
+
+png(
+  file.path(out, "Dispersion_DESeq2.png"),
+  width = 2400,
+  height = 1800,
+  res = 300
+)
+
+plotDispEsts(dds)
+
+title("Estimación de la dispersión mediante DESeq2")
+
+dev.off()
+
+plotDispEsts(dds)
+
+write.csv(
+  data.frame(
+    Gene = rownames(dds),
+    Dispersion = dispersions(dds)
+  ),
+  file.path(out, "Dispersion_genes.csv"),
+  row.names = FALSE
+)
+
+cat(
+  "Tipo de ajuste de dispersion:",
+  attr(dispersionFunction(dds), "fitType"),
+  "\n"
+)
+
+```
+
+# 16. INFORMACION DE LAS VERSIONES
+
+```{r}
+
+writeLines(
+  capture.output(sessionInfo()),
+  file.path(out, "Versiones_R.txt")
+)
+
+sessionInfo()
+
+```
 
