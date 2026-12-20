@@ -1,7 +1,6 @@
 # Análisis de expresión diferencial
 
-Esta carpeta contiene los scripts utilizados para realizar
-el análisis de expresión diferencial entre los grupos
+Esta carpeta contiene los scripts utilizados para realizar la normalización, análisis de expresión diferencial y visualizaciónd e los resultados entre los grupos
 Obeso1 y Obeso2.
 
 Se han desarrollado dos pipelines bioinformáticos
