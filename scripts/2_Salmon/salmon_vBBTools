@@ -14,6 +14,17 @@ INDEX_DIR="$RUN_DIR_DESEQ2/indice_salmon"
 
 OUTPUT_DIR="$RUN_DIR_DESEQ2/Quant_Salmon"
 
+# Evitar mezclar resultados de ejecuciones anteriores
+
+if [[ -d "$INDEX_DIR" || -d "$OUTPUT_DIR" ]]; then
+
+    echo "Ya existen resultados de Salmon."
+    echo "Utiliza otro RUN_DIR_DESEQ2."
+
+    exit 1
+
+fi
+
 
 # ==============================================================================
 # 1. COMPROBACION DE LAS LECTURAS
