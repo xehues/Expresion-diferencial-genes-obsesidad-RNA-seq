@@ -1,4 +1,4 @@
-# Mapeo ligero y cuantificación mediante Salmon y BBTools
+# Pseudoalineamiento y cuantificación mediante Salmon y BBTools
 
 Esta carpeta contiene el script utilizado para realizar
 la cuantificación de las muestras Obeso1 y Obeso2 mediante
