@@ -66,7 +66,7 @@ Posteriormente, se repitió el control de calidad de las lecturas sincronizadas.
 Se utilizan dos estrategias bioinformáticas:
 
 - **STAR:** alineamiento convencional de las lecturas frente a una referencia.
-- **Salmon:** mapeo ligero de las lecturas frente a un transcriptoma de referencia.
+- **Salmon:** pseudoalineamiento de las lecturas frente a un transcriptoma de referencia.
 
 ### 3. Cuantificación
 
